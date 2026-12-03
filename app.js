@@ -81,7 +81,11 @@ $("lootbox-warning-accept").addEventListener("click", () => {
   dismissLootboxWarning();
   showView("lootboxes-view");
 });
-$("lootbox-warning-back").addEventListener("click", dismissLootboxWarning);
+$("lootbox-warning-back").addEventListener("click", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  dismissLootboxWarning();
+});
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !$("lootbox-warning-modal").hidden) {
     event.preventDefault();
@@ -363,7 +367,12 @@ document.body.addEventListener("click", (event) => {
   if (retry.dataset.retry === "favorites") loadFavorites();
   if (retry.dataset.retry === "catalog") loadCatalog();
 });
-document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {
+document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", (event) => {
+  if (tab.dataset.view === "lootboxes-view" && localStorage.getItem(lootboxWarningKey) !== "true") {
+    event.preventDefault();
+    showLootboxWarning();
+    return;
+  }
   if (tab.dataset.view === "cart-view") {
     openCartSheet();
     return;

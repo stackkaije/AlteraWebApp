@@ -215,6 +215,29 @@ h2 { margin-bottom: 0; font-size: 22px; letter-spacing: -.03em; }
 .tab span {
   line-height: 1.1;
 }
+.tab .tab-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: 100%;
+  min-width: 0;
+  line-height: 1;
+}
+.tab .tab-new-badge {
+  padding: 2px 4px;
+  border: 1px solid rgba(151, 255, 190, .42);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #32df8b, #16ae68);
+  box-shadow: 0 3px 9px rgba(20, 190, 105, .32);
+  color: #062516;
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  line-height: 1;
+  pointer-events: none;
+}
 .tab-icon {
   display: block;
   width: 20px;
