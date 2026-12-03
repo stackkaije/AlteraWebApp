@@ -1,6 +1,7 @@
 const tg = window.Telegram?.WebApp;
 const API_URL = window.ALTERA_API_URL ||
   "https://bot-1789213141-7968-kaydzhe-mind.bothost.tech";
+const lootboxDemoMode = new URLSearchParams(window.location.search).get("demo") === "1";
 const $ = (id) => document.getElementById(id);
 const catalogNode = $("catalog");
 const statusNode = $("status");
@@ -22,6 +23,9 @@ let checkoutReturnFocus = null;
 let purchasePollTimer = null;
 let purchaseExpiryTimer = null;
 let currentBalance = null;
+let currentHistoryTab = "purchases";
+let withdrawProvider = "";
+let walletAddressValidationSequence = 0;
 let checkoutRequestKey = null;
 let xrocketChoice = null;
 let toastTimeout = null;
@@ -29,9 +33,20 @@ let toastRemovalTimeout = null;
 let balanceSheetAmount = 0;
 let balanceSheetPollTimer = null;
 let balanceSheetContext = "profile";
+let lootboxCatalog = [];
+let lootboxCatalogLoaded = false;
+const lootboxWarningKey = "altera-lootbox-warning-acknowledged";
+let lootboxWarningReturnFocus = null;
+let lootboxRevealTimer = null;
+let lootboxResultTrigger = null;
+let lootboxOpening = false;
 
 tg?.ready();
 tg?.expand();
+if (lootboxDemoMode) {
+  $("lootbox-demo-notice").hidden = false;
+  setLootboxBalance(100);
+}
 let maxVisualViewportHeight = window.visualViewport?.height || window.innerHeight;
 function syncFixedPanelsWithKeyboard() {
   const viewport = window.visualViewport;
@@ -56,6 +71,38 @@ syncFixedPanelsWithKeyboard();
 $("checkout-close").addEventListener("click", closeCheckout);
 $("balance-sheet-close").addEventListener("click", closeBalanceSheet);
 $("balance-sheet-modal").querySelector(".balance-sheet-backdrop").addEventListener("click", closeBalanceSheet);
+$("withdraw-open").addEventListener("click", openWithdrawModal);
+$("withdraw-close").addEventListener("click", closeWithdrawModal);
+$("withdraw-modal").querySelector(".withdraw-backdrop").addEventListener("click", closeWithdrawModal);
+$("withdraw-form").addEventListener("submit", submitWithdrawal);
+$("lootbox-balance-refresh").addEventListener("click", () => loadLootboxes(true));
+$("lootbox-warning-accept").addEventListener("click", () => {
+  localStorage.setItem(lootboxWarningKey, "true");
+  dismissLootboxWarning();
+  showView("lootboxes-view");
+});
+$("lootbox-warning-back").addEventListener("click", dismissLootboxWarning);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("lootbox-warning-modal").hidden) {
+    event.preventDefault();
+    dismissLootboxWarning();
+  }
+});
+$("lootbox-scroll-prev").addEventListener("click", () => scrollLootboxes(-1));
+$("lootbox-scroll-next").addEventListener("click", () => scrollLootboxes(1));
+$("lootbox-track").addEventListener("scroll", updateLootboxScrollPosition, { passive: true });
+$("lootbox-result-modal").addEventListener("click", (event) => {
+  if (event.target.closest("[data-lootbox-close]")) closeLootboxResult();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("lootbox-result-modal").hidden) {
+    event.preventDefault();
+    closeLootboxResult();
+  }
+});
+$("withdraw-modal").querySelectorAll("[data-withdraw-provider]").forEach((button) => {
+  button.addEventListener("click", () => selectWithdrawProvider(button.dataset.withdrawProvider));
+});
 $("cart-sheet-close").addEventListener("click", closeCartSheet);
 $("cart-sheet-modal").querySelector(".cart-sheet-backdrop").addEventListener("click", closeCartSheet);
 $("cart-sheet-list").addEventListener("click", handleCartClick);
@@ -82,6 +129,12 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !$("cart-sheet-modal").hidden) {
     event.preventDefault();
     closeCartSheet();
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("withdraw-modal").hidden) {
+    event.preventDefault();
+    closeWithdrawModal();
   }
 });
 const updateNewsOpen = $("update-news-open");
@@ -156,7 +209,7 @@ $("tutorial-next").addEventListener("click", () => {
 const tutorialSteps = [
   {
     title: "Разделы магазина",
-    description: "Нижнее меню переключает основные разделы: Каталог — товары, Профиль — баланс и покупки, Избранное — сохранённые позиции, Корзина — выбранные товары."
+    description: "Нижнее меню переключает основные разделы: Лутбоксы — сюрпризы за USDT, Каталог — товары, Профиль — баланс и покупки, Избранное — сохранённые позиции, Корзина — выбранные товары."
   },
   {
     title: "Поиск и каталог",
@@ -238,6 +291,14 @@ $("reset-filters").addEventListener("click", () => {
   renderCatalog();
 });
 $("history-date-filter").addEventListener("change", loadHistory);
+$("withdraw-network").addEventListener("change", () => {
+  $("withdraw-status").textContent = "";
+  updateWalletAddressValidation();
+});
+$("withdraw-address").addEventListener("input", () => {
+  $("withdraw-status").textContent = "";
+  updateWalletAddressValidation();
+});
 $("favorites-sort").addEventListener("change", loadFavorites);
 $("favorites-stock-filter").addEventListener("change", loadFavorites);
 $("cart-clear").addEventListener("click", () => {
@@ -255,7 +316,11 @@ $("favorites-buy-all").addEventListener("click", () => {
   showToast("Доступные товары добавлены в корзину");
 });
 $("success-close").addEventListener("click", closeSuccess);
-$("success-history").addEventListener("click", () => { closeSuccess(); showView("history-view"); });
+$("success-history").addEventListener("click", () => {
+  closeSuccess();
+  setHistoryTab("purchases");
+  showView("history-view");
+});
 document.querySelectorAll(".amount-option").forEach((button) => button.addEventListener("click", () => {
   $("deposit-amount").value = button.dataset.amount;
   document.querySelectorAll(".amount-option").forEach((option) => option.classList.toggle("active", option === button));
@@ -294,6 +359,7 @@ document.body.addEventListener("click", (event) => {
   const retry = event.target.closest("[data-retry]");
   if (!retry) return;
   if (retry.dataset.retry === "history") loadHistory();
+  if (retry.dataset.retry === "withdrawals") loadWithdrawals();
   if (retry.dataset.retry === "favorites") loadFavorites();
   if (retry.dataset.retry === "catalog") loadCatalog();
 });
@@ -304,6 +370,10 @@ document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click",
   }
   showView(tab.dataset.view);
 }));
+document.body.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-lootbox-open]");
+  if (button) openLootbox(button);
+});
 $("p2p-create-toggle").addEventListener("click", () => {
   showToast("Отдел на доработке, ещё немного и он откроется.");
 });
@@ -424,8 +494,12 @@ document.addEventListener("pointermove", (event) => {
   document.body.style.setProperty("--pointer-y", y.toFixed(2));
 }, { passive: true });
 document.body.addEventListener("click", async (event) => {
+  const historyTabButton = event.target.closest("[data-history-tab]");
+  if (historyTabButton) setHistoryTab(historyTabButton.dataset.historyTab);
   const viewButton = event.target.closest("[data-view]");
   if (viewButton && !viewButton.classList.contains("tab")) showView(viewButton.dataset.view);
+  const cancelWithdrawalButton = event.target.closest("[data-withdraw-cancel]");
+  if (cancelWithdrawalButton) await cancelWithdrawal(cancelWithdrawalButton);
   const repeatButton = event.target.closest("[data-repeat-cat]");
   if (repeatButton) {
     const item = categories.find((entry) => String(entry.id) === repeatButton.dataset.repeatCat);
@@ -536,6 +610,201 @@ async function api(path, options = {}) {
   return data;
 }
 
+function lootboxMoney(value) {
+  return Number(value).toFixed(2).replace(/\.?0+$/, "");
+}
+
+function setLootboxBalance(value) {
+  currentBalance = Number(value);
+  $("lootbox-balance").innerHTML = `<img class="lootbox-usdt-icon" src="./assets/tether-usdt-icon.png" alt="USDT"><span>${currentBalance.toFixed(2)}</span>`;
+}
+
+function renderLootboxes(boxes) {
+  const track = $("lootbox-track");
+  if (!boxes.length) {
+    track.innerHTML = "";
+    $("lootboxes-status").textContent = "Коробки временно недоступны.";
+    return;
+  }
+  $("lootboxes-status").textContent = "";
+  track.innerHTML = boxes.map((box, index) => {
+    const prizes = (Array.isArray(box.prizes) ? box.prizes : [])
+      .map(Number)
+      .filter((value) => Number.isFinite(value) && value > 0);
+    const prizeChips = prizes.map((prize) =>
+      `<span class="lootbox-prize-chip">${lootboxMoney(prize)}<img src="./assets/tether-usdt-icon.png" alt="USDT"></span>`
+    ).join("");
+    const logoCount = [1, 2, 3, 5][index] || 1;
+    const tokenLogos = Array.from({ length: logoCount }, () =>
+      `<img class="lootbox-token-logo" src="./assets/tether-usdt-icon.png" alt="">`
+    ).join("");
+    const minPrize = prizes.length ? Math.min(...prizes) : 0;
+    const maxPrize = prizes.length ? Math.max(...prizes) : 0;
+    return `<article class="lootbox-card" role="listitem" data-lootbox-card="${index}">
+      <div class="lootbox-card-top"><span>${String(index + 1).padStart(2, "0")} / ${String(boxes.length).padStart(2, "0")}</span></div>
+      <div class="lootbox-card-art" aria-hidden="true">
+        <span class="lootbox-art-glow"></span>
+        <div class="lootbox-token-cloud" data-logo-count="${logoCount}">${tokenLogos}</div>
+        <span class="lootbox-art-spark lootbox-art-spark-one"></span><span class="lootbox-art-spark lootbox-art-spark-two"></span>
+      </div>
+      <div class="lootbox-card-copy">
+        <span class="lootbox-card-range">${lootboxMoney(minPrize)} — ${lootboxMoney(maxPrize)} <img src="./assets/tether-usdt-icon.png" alt="USDT"></span>
+        <h3>${escapeHtml(String(box.name || "Секретный бокс"))}</h3>
+        <div class="lootbox-prizes-label">ВОЗМОЖНЫЕ ПРИЗЫ · <img src="./assets/tether-usdt-icon.png" alt="USDT"></div>
+        <div class="lootbox-prize-list">${prizeChips}</div>
+      </div>
+      <button class="lootbox-open-button" type="button" data-lootbox-open="${escapeHtml(String(box.id))}">
+        <span class="lootbox-open-label">Открыть</span>
+        <strong>${lootboxMoney(box.price)} <img src="./assets/tether-usdt-icon.png" alt="USDT"></strong>
+      </button>
+    </article>`;
+  }).join("");
+  updateLootboxScrollPosition();
+}
+
+async function loadLootboxes(refresh = false) {
+  $("lootboxes-status").textContent = lootboxCatalogLoaded ? "" : "Загружаем коробки...";
+  try {
+    if (!lootboxCatalogLoaded || refresh) {
+      const data = await api("/api/lootboxes");
+      lootboxCatalog = Array.isArray(data.boxes) ? data.boxes : [];
+      lootboxCatalogLoaded = true;
+      renderLootboxes(lootboxCatalog);
+      if (data.balance !== undefined) setLootboxBalance(data.balance);
+    }
+    if (currentBalance === null && !await waitForTelegramInitData(300)) {
+      $("lootbox-balance").innerHTML = `<img class="lootbox-usdt-icon" src="./assets/tether-usdt-icon.png" alt="USDT"><span>Открой в Telegram</span>`;
+    }
+  } catch (error) {
+    $("lootboxes-status").textContent = `Не удалось загрузить коробки: ${error.message}`;
+  }
+}
+
+function updateLootboxScrollPosition() {
+  const track = $("lootbox-track");
+  const cards = [...track.querySelectorAll("[data-lootbox-card]")];
+  if (!cards.length) return;
+  const trackLeft = track.getBoundingClientRect().left;
+  let activeIndex = 0;
+  let nearestDistance = Infinity;
+  cards.forEach((card, index) => {
+    const distance = Math.abs(card.getBoundingClientRect().left - trackLeft);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      activeIndex = index;
+    }
+  });
+  $("lootbox-scroll-position").textContent =
+    `${String(activeIndex + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
+  $("lootbox-scroll-prev").disabled = activeIndex === 0;
+  $("lootbox-scroll-next").disabled = activeIndex === cards.length - 1;
+}
+
+function scrollLootboxes(direction) {
+  const track = $("lootbox-track");
+  const card = track.querySelector("[data-lootbox-card]");
+  if (!card) return;
+  const gap = Number.parseFloat(getComputedStyle(track).columnGap) || 0;
+  track.scrollBy({ left: direction * (card.getBoundingClientRect().width + gap), behavior: "smooth" });
+}
+
+async function openLootbox(button) {
+  if (lootboxOpening || button.disabled) return;
+  const box = lootboxCatalog.find((item) => item.id === button.dataset.lootboxOpen);
+  if (!box) {
+    showToast("Эта коробка больше недоступна.", "error");
+    return;
+  }
+  lootboxOpening = true;
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  const previousLabel = button.querySelector(".lootbox-open-label")?.textContent || "Открыть";
+  button.querySelector(".lootbox-open-label").textContent = "Открываем...";
+  const requestKey = button.dataset.requestKey
+    || globalThis.crypto?.randomUUID?.()
+    || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+  button.dataset.requestKey = requestKey;
+  let openingConfirmed = false;
+  try {
+    if (lootboxDemoMode) {
+      const demoPrizes = (Array.isArray(box.prizes) ? box.prizes : [])
+        .map(Number)
+        .filter((prize) => Number.isFinite(prize) && prize > 0);
+      if (!demoPrizes.length) throw new Error("Для этой коробки нет демо-призов.");
+      const prize = demoPrizes[Math.floor(Math.random() * demoPrizes.length)];
+      showLootboxResult({
+        box_name: box.name,
+        cost: Number(box.price),
+        prize
+      }, currentBalance ?? 100, button);
+      openingConfirmed = true;
+      return;
+    }
+    if (!await waitForTelegramInitData(1200)) {
+      throw new Error("Открой Mini App через Telegram, чтобы играть на баланс.");
+    }
+    const result = await api("/api/lootboxes/open", {
+      method: "POST",
+      body: JSON.stringify({ box_id: box.id, request_key: requestKey })
+    });
+    if (!result.opening) throw new Error("Сервер не вернул результат открытия.");
+    delete button.dataset.requestKey;
+    setLootboxBalance(result.balance);
+    showLootboxResult(result.opening, result.balance, button);
+    openingConfirmed = true;
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+    const label = button.querySelector(".lootbox-open-label");
+    if (label) label.textContent = previousLabel;
+    if (!openingConfirmed) lootboxOpening = false;
+  }
+}
+
+function showLootboxResult(opening, balance, trigger) {
+  const modal = $("lootbox-result-modal");
+  const art = $("lootbox-result-art");
+  const doneButton = modal.querySelector(".lootbox-result-done");
+  $("lootbox-result-title").textContent = lootboxDemoMode ? "Демо-открытие..." : "Сюрприз раскрывается...";
+  $("lootbox-result-description").textContent = lootboxDemoMode
+    ? `${opening.box_name} · ${lootboxMoney(opening.cost)} USDT · без списания`
+    : `${opening.box_name} · ${lootboxMoney(opening.cost)} USDT`;
+  $("lootbox-result-prize").textContent = "✦";
+  art.classList.remove("is-revealed");
+  art.classList.add("is-revealing");
+  doneButton.disabled = true;
+  lootboxResultTrigger = trigger;
+  modal.hidden = false;
+  document.body.classList.add("lootbox-result-open");
+  modal.querySelector(".lootbox-result-close").focus();
+  clearTimeout(lootboxRevealTimer);
+  lootboxRevealTimer = setTimeout(() => {
+    const net = Number(opening.prize) - Number(opening.cost);
+    $("lootbox-result-prize").textContent = `${lootboxMoney(opening.prize)} USDT`;
+    $("lootbox-result-title").textContent = lootboxDemoMode
+      ? "Демо-результат"
+      : net > 0 ? "Вот это дроп!" : net === 0 ? "Бокс вернул цену" : "Награда зачислена";
+    $("lootbox-result-description").textContent = lootboxDemoMode
+      ? `${opening.box_name} · приз ${lootboxMoney(opening.prize)} USDT · баланс не менялся`
+      : `${opening.box_name} · цена ${lootboxMoney(opening.cost)} USDT · приз ${lootboxMoney(opening.prize)} USDT · баланс ${Number(balance).toFixed(2)} USDT`;
+    art.classList.remove("is-revealing");
+    art.classList.add("is-revealed");
+    doneButton.disabled = false;
+    doneButton.focus();
+  }, 1250);
+}
+
+function closeLootboxResult() {
+  clearTimeout(lootboxRevealTimer);
+  $("lootbox-result-modal").hidden = true;
+  document.body.classList.remove("lootbox-result-open");
+  lootboxOpening = false;
+  if (lootboxResultTrigger?.isConnected) lootboxResultTrigger.focus();
+  lootboxResultTrigger = null;
+}
+
 async function loadMarketplace() {
   const listingsNode = $("p2p-listings");
   if (!listingsNode) return;
@@ -611,9 +880,29 @@ async function loadMarketplace() {
   }
 }
 
+function showLootboxWarning() {
+  const modal = $("lootbox-warning-modal");
+  if (!modal.hidden) return;
+  lootboxWarningReturnFocus = document.activeElement;
+  modal.hidden = false;
+  document.body.classList.add("lootbox-warning-open");
+  $("lootbox-warning-accept").focus();
+}
+
+function dismissLootboxWarning() {
+  $("lootbox-warning-modal").hidden = true;
+  document.body.classList.remove("lootbox-warning-open");
+  if (lootboxWarningReturnFocus?.isConnected) lootboxWarningReturnFocus.focus();
+  lootboxWarningReturnFocus = null;
+}
+
 function showView(viewId) {
   const activeView = document.getElementById(viewId);
   if (!activeView?.classList.contains("view")) return;
+  if (viewId === "lootboxes-view" && localStorage.getItem(lootboxWarningKey) !== "true") {
+    showLootboxWarning();
+    return;
+  }
   if (viewId !== "product-view") {
     currentProductId = null;
     localStorage.removeItem("altera-active-product");
@@ -627,8 +916,12 @@ function showView(viewId) {
   activeView?.setAttribute("tabindex", "-1");
   activeView?.focus({ preventScroll: true });
   if (viewId === "cart-view") renderCart();
-  if (viewId === "history-view") loadHistory();
+  if (viewId === "history-view") {
+    if (currentHistoryTab === "withdrawals") loadWithdrawals();
+    else loadHistory();
+  }
   if (viewId === "profile-view") loadProfile();
+  if (viewId === "lootboxes-view") loadLootboxes();
   if (viewId === "favorites-view") loadFavorites();
   if (viewId === "sell-view") loadMarketplace();
 }
@@ -679,17 +972,19 @@ async function openProductPage(item) {
         <div class="product-drop-purchase">
           <div class="product-drop-price"><span>Цена</span><strong>${Number(product.price).toFixed(2)} <img class="tether-price-icon product-tether-icon" src="./assets/tether-usdt-icon.png" alt="" aria-label="Tether"></strong></div>
           ${product.stock > 0 ? `<p class="product-drop-fulfillment">Моментальная выдача после оплаты</p>` : ""}
-          <div class="product-actions product-drop-actions">
-            <button id="product-buy" class="primary-button" ${product.stock < 1 ? "disabled" : ""}>${product.stock < 1 ? "Нет в наличии" : product.has_purchased_category === true ? "Купить снова" : "Купить сейчас"}</button>
-            <button id="product-cart" class="secondary-button" ${product.stock < 1 ? "disabled" : ""}>В корзину</button>
-          </div>
+          ${product.stock > 0 ? `<div class="product-actions product-drop-actions">
+            <button id="product-buy" class="primary-button">${product.has_purchased_category === true ? "Купить снова" : "Купить сейчас"}</button>
+            <button id="product-cart" class="secondary-button">В корзину</button>
+          </div>` : ""}
         </div>
       </div>
       <section class="product-section product-description-section"><h2>Описание</h2><div class="product-description is-expanded"><p>${escapeHtml(product.description || "Описание отсутствует.")}</p></div></section>
       <section class="product-section"><h2>Отзывы</h2>${reviews.length ? `<div class="product-review-list">${reviews.slice(0, 3).map((review) => `<article class="review-line"><strong>★ ${Number(review.rating)}</strong><p>${escapeHtml(review.text || "")}</p></article>`).join("")}</div>` : `<p class="muted">Отзывов пока нет.</p>`}${canReview ? `<div class="review-form"><label>Ваша оценка <select id="review-rating"><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select></label><textarea id="review-text" maxlength="1000" placeholder="Расскажите о товаре"></textarea><button id="review-submit" class="secondary-button" type="button">Оставить отзыв</button><p id="review-status" class="form-status"></p></div>` : `<p class="muted">Оставить отзыв можно после покупки этого товара.</p>`}</section>
       <section class="product-section"><h2>Похожие товары</h2><div class="similar-products">${categories.filter((entry) => entry.id !== product.id && entry.group === product.group).slice(0, 3).map(cardTemplate).join("") || `<p class="muted">Похожих товаров пока нет.</p>`}</div></section>`;
-    $("product-buy").addEventListener("click", () => startPurchase(product));
-    $("product-cart").addEventListener("click", () => { addToCart(product.id); showToast("Товар добавлен в корзину"); });
+    const buyButton = $("product-buy");
+    const cartButton = $("product-cart");
+    buyButton?.addEventListener("click", () => startPurchase(product));
+    cartButton?.addEventListener("click", () => { addToCart(product.id); showToast("Товар добавлен в корзину"); });
     if (canReview) $("review-submit").addEventListener("click", async () => {
       const button = $("review-submit");
       button.disabled = true;
@@ -810,7 +1105,7 @@ function cardTemplate(item) {
     </div>
     <div class="card-bottom">
       <div class="card-price-stock"><div class="price">${Number(item.price).toFixed(2)} <img class="tether-price-icon" src="./assets/tether-usdt-icon.png" alt="" aria-label="Tether"></div><span class="stock ${item.stock > 0 ? "stock-available" : "stock-empty"}">${item.stock > 0 ? `В наличии: ${item.stock}шт` : "Нет в наличии"}</span></div>
-      <div class="card-actions">${item.stock > 0 ? `<button class="cart-add" data-id="${item.id}">В корзину</button>` : ""}<button class="buy" data-id="${item.id}" ${item.stock < 1 ? "disabled" : ""}>${item.stock < 1 ? "Нет в наличии" : "Купить"}</button></div>
+      ${item.stock > 0 ? `<div class="card-actions"><button class="cart-add" data-id="${item.id}">В корзину</button><button class="buy" data-id="${item.id}">Купить</button></div>` : ""}
     </div>
   </article>`;
 }
@@ -1627,7 +1922,7 @@ async function loadProfile() {
       : avatarFallback;
     const adminBadge = data.is_admin ? `<span class="admin-badge">Admin</span>` : "";
     $("profile-card").innerHTML = `<div class="profile-main"><div class="profile-avatar">${avatar}</div><div class="profile-identity"><h3>${escapeHtml([user.first_name, user.last_name].filter(Boolean).join(" ") || "Пользователь")}</h3><div class="profile-username"><span>${user.username ? "@" + escapeHtml(user.username) : "ID " + user.id}</span>${adminBadge}</div></div></div>
-      <div class="stats"><div><strong>${Number(data.balance).toFixed(2)}</strong><span>USDT на балансе</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 10h17M12 9v7m-2-5h3a1.5 1.5 0 0 1 0 3h-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><strong>${data.purchases || 0}</strong><span>товаров куплено</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h16l-1.2 11H5.2L4 8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 9V6.5a3.5 3.5 0 0 1 7 0V9M9 13h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div><div><strong>${data.referrals?.count || 0}</strong><span>рефералов</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19v-1.5A4.5 4.5 0 0 1 8 13h2a4.5 4.5 0 0 1 4.5 4.5V19h-11ZM16 5.5a3 3 0 0 1 0 5.8M17 13.2a4.5 4.5 0 0 1 3.5 4.3V19h-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><p class="profile-date">Регистрация: ${formatDate(data.created_at)}</p>`;
+      <div class="stats"><div><strong>${Number(data.balance).toFixed(2)}</strong><span>Доступно USDT</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 10h17M12 9v7m-2-5h3a1.5 1.5 0 0 1 0 3h-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><strong>${data.purchases || 0}</strong><span>товаров куплено</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h16l-1.2 11H5.2L4 8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 9V6.5a3.5 3.5 0 0 1 7 0V9M9 13h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div><div><strong>${data.referrals?.count || 0}</strong><span>рефералов</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19v-1.5A4.5 4.5 0 0 1 8 13h2a4.5 4.5 0 0 1 4.5 4.5V19h-11ZM16 5.5a3 3 0 0 1 0 5.8M17 13.2a4.5 4.5 0 0 1 3.5 4.3V19h-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><p class="profile-date">Регистрация: ${formatDate(data.created_at)}</p>`;
     const referrals = data.referrals || {};
     const referralLink = referrals.link || "";
     $("referral-card").innerHTML = `<div class="profile-card-heading"><strong>Реферальная программа</strong><span>Получайте 10% с каждых покупок друзей</span></div>
@@ -1667,6 +1962,382 @@ async function loadHistory() {
     }).join("") : `<div class="empty-state"><span class="empty-illustration" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8.5h14l-1 12H6l-1-12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9M9 13.5l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><strong>Покупок пока нет</strong><span>Ваши выданные товары появятся здесь.</span><button class="secondary-button" data-view="catalog-view" type="button">Перейти в каталог</button></div>`;
     $("history-status").textContent = data.history?.length ? `${data.history.length} записей` : "";
   } catch (error) { $("history-status").innerHTML = `${escapeHtml(error.message)} <button class="text-button inline-retry" type="button" data-retry="history">Повторить</button>`; }
+}
+
+function setHistoryTab(tab) {
+  if (tab !== "purchases" && tab !== "withdrawals") return;
+  currentHistoryTab = tab;
+  document.querySelectorAll(".history-tab").forEach((button) => {
+    const active = button.dataset.historyTab === tab;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", String(active));
+  });
+  $("history-purchases-panel").hidden = tab !== "purchases";
+  $("history-withdrawals-panel").hidden = tab !== "withdrawals";
+  if (!$("history-view").hidden) {
+    if (tab === "withdrawals") loadWithdrawals();
+    else loadHistory();
+  }
+}
+
+function decodeBase58Check(address) {
+  const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  if (!/^[1-9A-HJ-NP-Za-km-z]+$/.test(address)) return null;
+  let value = 0n;
+  for (const char of address) {
+    const digit = alphabet.indexOf(char);
+    if (digit < 0) return null;
+    value = value * 58n + BigInt(digit);
+  }
+  const bytes = [];
+  while (value > 0n) {
+    bytes.unshift(Number(value & 255n));
+    value >>= 8n;
+  }
+  const leadingOnes = address.match(/^1*/)[0].length;
+  const decoded = new Uint8Array([...Array(leadingOnes).fill(0), ...bytes]);
+  if (decoded.length !== 25 || !window.crypto?.subtle) return null;
+  return decoded;
+}
+
+async function isValidBase58CheckAddress(address, versions) {
+  const decoded = decodeBase58Check(address);
+  if (!decoded) return false;
+  const payload = decoded.slice(0, 21);
+  if (!versions.includes(payload[0])) return false;
+  try {
+    const firstHash = new Uint8Array(await window.crypto.subtle.digest("SHA-256", payload));
+    const checksum = new Uint8Array(await window.crypto.subtle.digest("SHA-256", firstHash));
+    return decoded.slice(21).every((byte, index) => byte === checksum[index]);
+  } catch {
+    return false;
+  }
+}
+
+function withdrawCrc16(bytes) {
+  let crc = 0;
+  for (const byte of bytes) {
+    crc ^= byte << 8;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+  }
+  return crc;
+}
+
+function isValidTonAddress(address) {
+  if (/^(?:0|-1):[0-9a-fA-F]{64}$/.test(address)) return true;
+  if (!/^[A-Za-z0-9+/_-]{48}$/.test(address)) return false;
+  try {
+    const binary = atob(address.replace(/-/g, "+").replace(/_/g, "/"));
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    if (
+      bytes.length !== 36
+      || ![0x11, 0x51, 0x91, 0xd1].includes(bytes[0])
+      || ![0, 0xff].includes(bytes[1])
+    ) return false;
+    const checksum = (bytes[34] << 8) | bytes[35];
+    return checksum === withdrawCrc16(bytes.slice(0, 34));
+  } catch {
+    return false;
+  }
+}
+
+function bech32Polymod(values) {
+  const generators = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+  let checksum = 1;
+  for (const value of values) {
+    const top = checksum >>> 25;
+    checksum = (((checksum & 0x1ffffff) << 5) ^ value) >>> 0;
+    for (let bit = 0; bit < generators.length; bit += 1) {
+      if ((top >>> bit) & 1) checksum = (checksum ^ generators[bit]) >>> 0;
+    }
+  }
+  return checksum >>> 0;
+}
+
+function bech32ConvertBits(values, fromBits, toBits, pad) {
+  let accumulator = 0;
+  let bitCount = 0;
+  const result = [];
+  const maxValue = (1 << toBits) - 1;
+  const maxAccumulator = (1 << (fromBits + toBits - 1)) - 1;
+  for (const value of values) {
+    if (value < 0 || (value >> fromBits)) return null;
+    accumulator = ((accumulator << fromBits) | value) & maxAccumulator;
+    bitCount += fromBits;
+    while (bitCount >= toBits) {
+      bitCount -= toBits;
+      result.push((accumulator >> bitCount) & maxValue);
+    }
+  }
+  if (pad) {
+    if (bitCount) result.push((accumulator << (toBits - bitCount)) & maxValue);
+  } else if (bitCount >= fromBits || ((accumulator << (toBits - bitCount)) & maxValue)) {
+    return null;
+  }
+  return result;
+}
+
+function isValidLitecoinBech32(address) {
+  const alphabet = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+  if (address.length < 8 || address.length > 90 || (address !== address.toLowerCase() && address !== address.toUpperCase())) return false;
+  const value = address.toLowerCase();
+  const separator = value.lastIndexOf("1");
+  if (separator < 1 || value.slice(0, separator) !== "ltc" || separator + 7 > value.length) return false;
+  const data = [];
+  for (const char of value.slice(separator + 1)) {
+    const digit = alphabet.indexOf(char);
+    if (digit < 0) return false;
+    data.push(digit);
+  }
+  const expandedHrp = [..."ltc"].map((char) => char.charCodeAt(0) >>> 5)
+    .concat([0], [..."ltc"].map((char) => char.charCodeAt(0) & 31));
+  const checksum = bech32Polymod(expandedHrp.concat(data));
+  const values = data.slice(0, -6);
+  if (!values.length || values[0] > 16) return false;
+  const program = bech32ConvertBits(values.slice(1), 5, 8, false);
+  if (!program) return false;
+  if (values[0] === 0) return checksum === 1 && [20, 32].includes(program.length);
+  return checksum === 0x2bc830a3 && program.length >= 2 && program.length <= 40;
+}
+
+async function isValidWithdrawWalletAddress(address, network) {
+  if (address.length < 10 || address.length > 128) return false;
+  if (network === "TRC20") return isValidBase58CheckAddress(address, [0x41]);
+  if (network === "BEP20") return /^0x[0-9a-fA-F]{40}$/.test(address);
+  if (network === "TON") return isValidTonAddress(address);
+  if (network === "LTC") {
+    return isValidLitecoinBech32(address) || isValidBase58CheckAddress(address, [0x30, 0x32]);
+  }
+  return false;
+}
+
+function withdrawAddressError(network) {
+  return ({
+    TRC20: "Для TRC20 нужен корректный адрес TRON (T… с действительной контрольной суммой).",
+    BEP20: "Для BEP20 нужен адрес формата 0x и 40 шестнадцатеричных символов.",
+    TON: "Для TON нужен корректный friendly-адрес или адрес формата 0:… / -1:…",
+    LTC: "Для LTC нужен корректный адрес Litecoin с действительной контрольной суммой."
+  })[network] || "Выберите сеть и укажите адрес в её формате.";
+}
+
+function withdrawAddressHint(network) {
+  return ({
+    TRC20: "Адрес TRON начинается с T; проверяется контрольная сумма.",
+    BEP20: "Формат адреса: 0x и 40 шестнадцатеричных символов.",
+    TON: "Вставьте friendly-адрес или raw-адрес 0:… / -1:…",
+    LTC: "Поддерживаются адреса Litecoin ltc1…, L… или M…"
+  })[network] || "Укажите адрес именно для выбранной сети.";
+}
+
+async function updateWalletAddressValidation() {
+  const address = $("withdraw-address").value.trim();
+  const network = $("withdraw-network").value;
+  const sequence = ++walletAddressValidationSequence;
+  const control = $("withdraw-address-control");
+  const status = $("withdraw-address-status");
+  const input = $("withdraw-address");
+  $("withdraw-address-hint").textContent = withdrawAddressHint(network);
+  control.classList.remove("is-valid", "is-invalid");
+  input.setAttribute("aria-invalid", "false");
+  status.textContent = "";
+  if (!address) return;
+  if (!network) {
+    status.textContent = "Сначала выберите сеть.";
+    return;
+  }
+  status.textContent = "Проверяем адрес…";
+  const valid = await isValidWithdrawWalletAddress(address, network);
+  if (sequence !== walletAddressValidationSequence) return;
+  control.classList.add(valid ? "is-valid" : "is-invalid");
+  input.setAttribute("aria-invalid", String(!valid));
+  status.textContent = valid
+    ? `Адрес соответствует сети ${network}.`
+    : withdrawAddressError(network);
+}
+
+function openWithdrawModal() {
+  walletAddressValidationSequence += 1;
+  $("withdraw-form").reset();
+  $("withdraw-status").textContent = "";
+  $("withdraw-available").textContent = currentBalance === null
+    ? "Доступный баланс будет проверен при создании заявки."
+    : `Доступно: ${Number(currentBalance).toFixed(2)} USDT`;
+  withdrawProvider = "";
+  $("withdraw-wallet-fields").hidden = true;
+  $("withdraw-network").required = false;
+  $("withdraw-address").required = false;
+  $("withdraw-address-status").textContent = "";
+  $("withdraw-address-hint").textContent = withdrawAddressHint("");
+  $("withdraw-address-control").classList.remove("is-valid", "is-invalid");
+  $("withdraw-address").setAttribute("aria-invalid", "false");
+  $("withdraw-modal").querySelectorAll("[data-withdraw-provider]").forEach((button) => {
+    button.classList.remove("active");
+    button.setAttribute("aria-pressed", "false");
+  });
+  $("withdraw-modal").hidden = false;
+  document.body.classList.add("balance-sheet-open");
+  requestAnimationFrame(() => $("withdraw-modal").querySelector("[data-withdraw-provider]").focus());
+  haptic("light");
+}
+
+function closeWithdrawModal() {
+  $("withdraw-modal").hidden = true;
+  document.body.classList.remove("balance-sheet-open");
+}
+
+function selectWithdrawProvider(provider) {
+  if (!["cryptobot", "xrocket", "wallet"].includes(provider)) return;
+  withdrawProvider = provider;
+  $("withdraw-status").textContent = "";
+  $("withdraw-modal").querySelectorAll("[data-withdraw-provider]").forEach((button) => {
+    const active = button.dataset.withdrawProvider === provider;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  const isWallet = provider === "wallet";
+  $("withdraw-wallet-fields").hidden = !isWallet;
+  $("withdraw-network").required = isWallet;
+  $("withdraw-address").required = isWallet;
+}
+
+async function submitWithdrawal(event) {
+  event.preventDefault();
+  const status = $("withdraw-status");
+  const amount = Number($("withdraw-amount").value);
+  let walletNetwork = "";
+  let walletAddress = "";
+  if (!withdrawProvider) {
+    status.textContent = "Сначала выберите способ вывода.";
+    return;
+  }
+  if (!Number.isFinite(amount) || amount < 10 || !Number.isInteger(amount * 100)) {
+    status.textContent = "Сумма должна быть не менее 10 USDT и содержать не более двух знаков после запятой.";
+    return;
+  }
+  if (withdrawProvider === "wallet") {
+    walletNetwork = $("withdraw-network").value;
+    walletAddress = $("withdraw-address").value.trim();
+    if (!walletNetwork || !walletAddress) {
+      status.textContent = "Укажите сеть и адрес кошелька.";
+      return;
+    }
+    if (!await isValidWithdrawWalletAddress(walletAddress, walletNetwork)) {
+      if (walletAddress !== $("withdraw-address").value.trim() || walletNetwork !== $("withdraw-network").value) {
+        status.textContent = "Сеть или адрес изменились. Проверьте адрес ещё раз.";
+        return;
+      }
+      $("withdraw-address-control").classList.add("is-invalid");
+      $("withdraw-address").setAttribute("aria-invalid", "true");
+      $("withdraw-address-status").textContent = withdrawAddressError(walletNetwork);
+      $("withdraw-address").focus();
+      return;
+    }
+    if (walletAddress !== $("withdraw-address").value.trim() || walletNetwork !== $("withdraw-network").value) {
+      status.textContent = "Сеть или адрес изменились. Проверьте адрес ещё раз.";
+      return;
+    }
+  }
+  const submit = $("withdraw-submit");
+  const formControls = [...$("withdraw-form").querySelectorAll("input, select, [data-withdraw-provider]")];
+  const previousDisabledStates = formControls.map((control) => control.disabled);
+  formControls.forEach((control) => { control.disabled = true; });
+  submit.disabled = true;
+  submit.classList.add("is-loading");
+  submit.setAttribute("aria-busy", "true");
+  status.textContent = "Создаём заявку...";
+  try {
+    if (!await waitForTelegramInitData()) {
+      status.textContent = "Откройте приложение из Telegram, чтобы создать заявку.";
+      return;
+    }
+    const result = await api("/api/withdrawals", {
+      method: "POST",
+      body: JSON.stringify({
+        amount: Number(amount.toFixed(2)),
+        provider: withdrawProvider,
+        wallet_network: walletNetwork,
+        wallet_address: walletAddress
+      })
+    });
+    currentBalance = Number(result.balance);
+    closeWithdrawModal();
+    setHistoryTab("withdrawals");
+    showView("history-view");
+    showToast(result.message || "Заявка создана, сумма зарезервирована");
+    haptic("success");
+    loadProfile();
+  } catch (error) {
+    status.textContent = error.message || "Не удалось создать заявку.";
+  } finally {
+    formControls.forEach((control, index) => { control.disabled = previousDisabledStates[index]; });
+    submit.disabled = false;
+    submit.classList.remove("is-loading");
+    submit.removeAttribute("aria-busy");
+  }
+}
+
+async function loadWithdrawals() {
+  if (!await waitForTelegramInitData()) {
+    $("withdrawals-status").textContent = "История выводов доступна при открытии приложения из Telegram.";
+    $("withdrawals-list").innerHTML = "";
+    return;
+  }
+  $("withdrawals-status").textContent = "Загрузка...";
+  try {
+    const data = await api("/api/withdrawals");
+    const withdrawals = data.withdrawals || [];
+    $("withdrawals-list").innerHTML = withdrawals.length ? withdrawals.map((entry) => {
+      const status = entry.status || "pending";
+      const provider = entry.provider === "cryptobot"
+        ? "@CryptoBot"
+        : entry.provider === "xrocket"
+          ? "@xRocket"
+          : entry.provider === "wallet"
+            ? `Крипто-кошелёк · ${escapeHtml(entry.wallet_network || "сеть не указана")}`
+            : "Способ не указан";
+      const wallet = entry.provider === "wallet" && entry.wallet_address
+        ? `<span class="withdrawal-address"><code>${escapeHtml(entry.wallet_address)}</code></span>`
+        : "";
+      const note = status === "rejected" && entry.admin_note
+        ? `<span>Причина: ${escapeHtml(entry.admin_note)}</span>`
+        : "";
+      return `<article class="history-item"><div><strong>Заявка на вывод #${Number(entry.id)}</strong><span>${provider}</span>${wallet}<span class="history-meta">${Number(entry.amount || 0).toFixed(2)} USDT · ${status === "pending" ? (entry.balance_reserved ? "сумма зарезервирована" : "ожидает обработки") : "создана " + escapeHtml(formatDate(entry.created_at))}</span>${note}</div><div class="history-actions"><time>${escapeHtml(formatDate(entry.created_at))}</time><span class="order-status status-${escapeHtml(status)}">${withdrawalStatusLabel(status, entry.balance_reserved)}</span>${status === "pending" ? `<div class="history-buttons"><button class="text-button" type="button" data-withdraw-cancel="${Number(entry.id)}">Отменить заявку</button></div>` : ""}</div></article>`;
+    }).join("") : `<div class="empty-state"><strong>Заявок на вывод пока нет</strong><span>Созданные заявки и их статусы появятся здесь.</span></div>`;
+    $("withdrawals-status").textContent = withdrawals.length ? `${withdrawals.length} заявок` : "";
+  } catch (error) {
+    $("withdrawals-status").innerHTML = `${escapeHtml(error.message)} <button class="text-button inline-retry" type="button" data-retry="withdrawals">Повторить</button>`;
+  }
+}
+
+async function cancelWithdrawal(button) {
+  const requestId = Number(button.dataset.withdrawCancel);
+  if (!Number.isInteger(requestId) || requestId < 1) return;
+  button.disabled = true;
+  try {
+    const result = await api("/api/withdrawals/cancel", {
+      method: "POST",
+      body: JSON.stringify({ request_id: requestId })
+    });
+    currentBalance = Number(result.balance);
+    showToast("Заявка отменена, средства возвращены");
+    haptic("success");
+    await Promise.all([loadWithdrawals(), loadProfile()]);
+  } catch (error) {
+    showToast(error.message || "Не удалось отменить заявку", "error");
+    button.disabled = false;
+  }
+}
+
+function withdrawalStatusLabel(status, balanceReserved) {
+  const statuses = {
+    pending: "Ожидает обработки",
+    approved: "Выполнена",
+    rejected: balanceReserved ? "Отклонена · средства возвращены" : "Отклонена",
+    cancelled: balanceReserved ? "Отменена · средства возвращены" : "Отменена"
+  };
+  return statuses[status] || "Статус уточняется";
 }
 
 async function loadFavorites() {
@@ -1959,8 +2630,8 @@ function applyPurchasedStock(lines) {
     if (stockBadge) stockBadge.hidden = inStock;
     const buyButton = $("product-buy");
     const cartButton = $("product-cart");
-    if (buyButton) buyButton.disabled = !inStock;
-    if (cartButton) cartButton.disabled = !inStock;
+    const actions = $("product-detail").querySelector(".product-drop-actions");
+    if (actions) actions.hidden = !inStock;
   }
   if ($("favorites-view").classList.contains("active-view")) loadFavorites();
   loadCatalog({ showLoading: false });

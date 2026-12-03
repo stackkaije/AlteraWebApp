@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#000000">
   <title>Каталог товаров</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="./style.css?v=200">
+  <link rel="stylesheet" href="./style.css?v=226">
 </head>
 <body>
+  <div class="snowfall" aria-hidden="true"></div>
   <main class="app">
     <section id="account-gate" class="account-gate" hidden aria-modal="true" role="dialog" aria-labelledby="account-gate-title">
       <div class="account-gate-card">
@@ -49,9 +50,9 @@
       </div>
     </section>
     <nav class="tabs" aria-label="Разделы магазина">
-      <button class="tab" data-view="sell-view" aria-controls="sell-view">
-        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3.5 12 8.5-8.5h8.5V12L12 20.5a2.1 2.1 0 0 1-3 0l-5.5-5.5a2.1 2.1 0 0 1 0-3Z"/><circle cx="16" cy="8" r="1.25"/></svg>
-        <span>Продать</span>
+      <button class="tab" data-view="lootboxes-view" aria-controls="lootboxes-view">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m4 8 8-4 8 4-8 4-8-4Z"/><path d="M4 8v8l8 4 8-4V8M12 12v8M8 6l8 4"/></svg>
+        <span>Лутбоксы</span>
       </button>
       <button class="tab" data-view="profile-view" aria-controls="profile-view">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-3.2 3.2-5 7-5s6.3 1.8 7 5"/></svg>
@@ -74,7 +75,7 @@
 
     <section id="catalog-view" class="view active-view">
       <header class="topbar">
-        <h1>Выбери <span>своё.</span></h1>
+        <h1 class="garland-heading"><span class="garland-wire-layer" aria-hidden="true"><svg class="garland-wire" viewBox="0 0 300 48" preserveAspectRatio="none"><path class="garland-cable" d="M0 24 C25 24 28 7 55 7 S85 41 112 33 S143 8 170 8 S198 42 225 32 S273 24 300 24"/><path class="garland-highlight" d="M0 22 C25 22 28 5 55 5 S85 39 112 31 S143 6 170 6 S198 40 225 30 S273 22 300 22"/></svg></span><span class="holiday-garland" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>Выбери <span>своё.</span></h1>
       </header>
       <div class="catalog-search">
         <div class="search-row">
@@ -123,6 +124,34 @@
       </div>
       <p id="status" class="status" hidden>Загрузка каталога...</p>
       <section id="catalog" class="catalog"></section>
+    </section>
+
+    <section id="lootboxes-view" class="view" hidden aria-labelledby="lootboxes-title">
+      <header class="lootbox-hero">
+        <div class="lootbox-hero-orbit lootbox-hero-orbit-one" aria-hidden="true"></div>
+        <div class="lootbox-hero-orbit lootbox-hero-orbit-two" aria-hidden="true"></div>
+        <div class="lootbox-hero-copy">
+          <h1 id="lootboxes-title">Лутбоксы<span>.</span></h1>
+          <p>Один бокс — один сюрприз. Выигрыш сразу зачислится на баланс.</p>
+          <span id="lootbox-demo-notice" class="lootbox-demo-notice" hidden>ДЕМО · без списания и зачисления средств</span>
+        </div>
+        <div class="lootbox-balance-pill">
+          <span>ТВОЙ БАЛАНС</span>
+          <strong id="lootbox-balance"><img class="lootbox-usdt-icon" src="./assets/tether-usdt-icon.png" alt="USDT"><span>— —</span></strong>
+          <button id="lootbox-balance-refresh" type="button" aria-label="Обновить баланс">↻</button>
+        </div>
+      </header>
+      <div class="lootbox-section-heading">
+        <div><span class="lootbox-section-kicker">КОЛЛЕКЦИЯ · 04 БОКСА</span><h2>Выбери свой</h2></div>
+        <div class="lootbox-scroll-controls" aria-label="Прокрутка боксов">
+          <button id="lootbox-scroll-prev" type="button" aria-label="Предыдущий бокс">‹</button>
+          <span id="lootbox-scroll-position" aria-live="polite">01 / 04</span>
+          <button id="lootbox-scroll-next" type="button" aria-label="Следующий бокс">›</button>
+        </div>
+      </div>
+      <p id="lootboxes-status" class="lootbox-status" aria-live="polite">Загружаем коробки...</p>
+      <div id="lootbox-track" class="lootbox-track" role="list" aria-label="Лутбоксы" tabindex="0"></div>
+      <div class="lootbox-scroll-hint"><span>Листай коллекцию</span><i aria-hidden="true">⟶</i></div>
     </section>
 
     <section id="sell-view" class="view" hidden aria-labelledby="p2p-title">
@@ -185,11 +214,21 @@
 
     <section id="history-view" class="view" hidden>
       <div class="section-heading">
-        <div><h2>История покупок</h2></div>
-        <div class="history-filters"><select id="history-date-filter" aria-label="Фильтр даты"><option value="all">За всё время</option><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select></div>
+        <div><h2>История</h2></div>
       </div>
-      <p id="history-status" class="status">Загрузка истории...</p>
-      <section id="history-list" class="history-list"></section>
+      <div class="history-tabs" role="tablist" aria-label="Тип истории">
+        <button class="history-tab active" id="history-purchases-tab" type="button" role="tab" aria-selected="true" aria-controls="history-purchases-panel" data-history-tab="purchases">Покупки</button>
+        <button class="history-tab" id="history-withdrawals-tab" type="button" role="tab" aria-selected="false" aria-controls="history-withdrawals-panel" data-history-tab="withdrawals">История выводов</button>
+      </div>
+      <section id="history-purchases-panel" role="tabpanel" aria-labelledby="history-purchases-tab">
+        <div class="history-panel-tools"><div class="history-filters"><select id="history-date-filter" aria-label="Фильтр даты"><option value="all">За всё время</option><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select></div></div>
+        <p id="history-status" class="status">Загрузка истории...</p>
+        <section id="history-list" class="history-list"></section>
+      </section>
+      <section id="history-withdrawals-panel" role="tabpanel" aria-labelledby="history-withdrawals-tab" hidden>
+        <p id="withdrawals-status" class="status">Загрузка истории выводов...</p>
+        <section id="withdrawals-list" class="history-list"></section>
+      </section>
     </section>
 
     <section id="profile-view" class="view" hidden>
@@ -202,6 +241,10 @@
         </div>
       </div>
       <section id="profile-card" class="profile-card"></section>
+      <button id="withdraw-open" class="profile-purchases-card" type="button">
+        <span class="profile-purchases-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7.5h16v12H4v-12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 10.5h16M8 15h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m15 4 2 2-2 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span><strong>Вывести средства</strong><small>От 10 USDT · CryptoBot, xRocket или кошелёк</small></span><span class="profile-purchases-arrow" aria-hidden="true">›</span>
+      </button>
       <section class="profile-card deposit-card">
         <div class="profile-card-heading"><strong>Пополнить баланс</strong></div>
         <div class="deposit-amounts" role="group" aria-label="Сумма пополнения">
@@ -229,7 +272,8 @@
         <button id="deposit-submit" class="primary-button" type="button">Пополнить через Crypto Pay</button>
         <p id="deposit-status" class="form-status"></p>
       </section>
-      <button class="profile-purchases-card" type="button" data-view="history-view"><span class="profile-purchases-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8.5h14l-1 12H6l-1-12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9M9 13.5l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><strong>Мои покупки</strong><small>История заказов и выданных товаров</small></span><span class="profile-purchases-arrow" aria-hidden="true">›</span></button>
+      <button class="profile-purchases-card" type="button" data-view="history-view" data-history-tab="purchases"><span class="profile-purchases-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8.5h14l-1 12H6l-1-12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9M9 13.5l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><strong>Мои покупки</strong><small>История заказов и выданных товаров</small></span><span class="profile-purchases-arrow" aria-hidden="true">›</span></button>
+      <button class="profile-purchases-card" type="button" data-view="history-view" data-history-tab="withdrawals"><span class="profile-purchases-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 18v2h14v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><strong>История выводов</strong><small>Заявки и их текущий статус</small></span><span class="profile-purchases-arrow" aria-hidden="true">›</span></button>
       <section id="referral-card" class="profile-card referral-card"></section>
       <div class="promo-box">
         <div><strong>Промокод</strong><span>Скидка или бонус на баланс</span></div>
@@ -267,6 +311,37 @@
       </div>
     </section>
   </main>
+  <section id="lootbox-warning-modal" class="info-modal lootbox-warning-modal" hidden role="dialog" aria-modal="true" aria-labelledby="lootbox-warning-title" aria-describedby="lootbox-warning-copy">
+    <div class="info-modal-dialog lootbox-warning-dialog">
+      <div class="checkout-header">
+        <div><span class="checkout-kicker">ПЕРЕД ВХОДОМ В РАЗДЕЛ</span><h2 id="lootbox-warning-title">ВНИМАНИЕ!</h2></div>
+      </div>
+      <div id="lootbox-warning-copy" class="lootbox-warning-copy">
+        <p>Администрация не несет ответственности за сохранность ваших средств. Мы категорически против Лудомании. И никому не советуем столкнуться с болезнью Лудомании.</p>
+        <p>Режим лутбоксов был создан для тех игроков, которые умеют контролировать себя и останавливаться вовремя, дабы не лишиться всех своих средств.</p>
+        <p>Относитесь к этому серьёзно, заходите сюда только с целью развлечься, а не "заработать".</p>
+        <p>Лудомания до добра не доводит.</p>
+      </div>
+      <div class="lootbox-warning-actions">
+        <button id="lootbox-warning-back" class="secondary-button" type="button">Не сейчас</button>
+        <button id="lootbox-warning-accept" class="primary-button" type="button">Понимаю, продолжить</button>
+      </div>
+    </div>
+  </section>
+  <section id="lootbox-result-modal" class="lootbox-result-modal" hidden aria-modal="true" role="dialog" aria-labelledby="lootbox-result-title">
+    <button class="lootbox-result-backdrop" type="button" data-lootbox-close aria-label="Закрыть результат"></button>
+    <div class="lootbox-result-dialog">
+      <button class="lootbox-result-close" type="button" data-lootbox-close aria-label="Закрыть">×</button>
+      <span class="lootbox-result-kicker">ALTERA · DROP OPENED</span>
+      <div id="lootbox-result-art" class="lootbox-result-art" aria-hidden="true">
+        <svg viewBox="0 0 120 120"><path d="m20 43 40-22 40 22-40 22-40-22Z"/><path d="M20 43v40l40 22V65L20 43Zm80 0v40l-40 22V65l40-22Z"/><path d="M47 29 87 51M60 22v85M20 43l40 22 40-22"/></svg>
+        <span id="lootbox-result-prize">?</span>
+      </div>
+      <h2 id="lootbox-result-title">Открываем бокс</h2>
+      <p id="lootbox-result-description">Сюрприз уже на подходе...</p>
+      <button class="primary-button lootbox-result-done" type="button" data-lootbox-close>Продолжить</button>
+    </div>
+  </section>
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
   <section id="tutorial-modal" class="info-modal" hidden aria-modal="true" role="dialog" aria-labelledby="tutorial-title" aria-describedby="tutorial-description">
     <div class="info-modal-dialog tutorial-dialog">
@@ -388,6 +463,45 @@
       </div>
     </div>
   </section>
+  <section id="withdraw-modal" class="balance-sheet-modal withdraw-modal" hidden aria-modal="true" role="dialog" aria-labelledby="withdraw-title">
+    <div class="balance-sheet-backdrop withdraw-backdrop"></div>
+    <form id="withdraw-form" class="balance-sheet withdraw-sheet" role="document">
+      <div class="balance-sheet-grabber" aria-hidden="true"></div>
+      <div class="balance-sheet-header">
+        <div><span class="checkout-kicker">ВЫВОД СРЕДСТВ</span><h2 id="withdraw-title">Новая заявка</h2></div>
+        <button id="withdraw-close" class="modal-close" type="button" aria-label="Закрыть">×</button>
+      </div>
+      <p class="withdraw-description">Выберите способ вывода. Сумма будет зарезервирована до обработки заявки.</p>
+      <strong class="balance-sheet-label">Способ вывода</strong>
+      <div class="withdraw-providers" role="group" aria-label="Способ вывода">
+        <button type="button" class="withdraw-provider" data-withdraw-provider="cryptobot" aria-pressed="false"><img class="provider-icon" src="./assets/cryptobot-icon.png" alt=""><span><strong>@CryptoBot</strong><small>Администратор отправит чек в Telegram</small></span><b aria-hidden="true">›</b></button>
+        <button type="button" class="withdraw-provider" data-withdraw-provider="xrocket" aria-pressed="false"><img class="provider-icon" src="./assets/xrocket-icon.png" alt=""><span><strong>@xRocket</strong><small>Администратор отправит чек в Telegram</small></span><b aria-hidden="true">›</b></button>
+        <button type="button" class="withdraw-provider" data-withdraw-provider="wallet" aria-pressed="false"><span class="withdraw-wallet-icon" aria-hidden="true">₿</span><span><strong>Крипто-кошелёк</strong><small>Укажите сеть и адрес</small></span><b aria-hidden="true">›</b></button>
+      </div>
+      <div id="withdraw-wallet-fields" class="withdraw-wallet-fields" hidden>
+        <label class="withdraw-field"><span>Сеть</span><select id="withdraw-network"><option value="">Выберите сеть</option><option value="TRC20">TRC20</option><option value="TON">TON</option><option value="BEP20">BEP20</option><option value="LTC">LTC</option></select></label>
+        <div class="withdraw-address-field">
+          <label for="withdraw-address">Адрес кошелька</label>
+          <div id="withdraw-address-control" class="withdraw-address-control">
+            <input id="withdraw-address" type="text" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="withdraw-address-hint withdraw-address-status" aria-invalid="false" placeholder="Вставьте адрес для выбранной сети">
+            <span class="withdraw-address-mark" aria-hidden="true">⌁</span>
+          </div>
+          <small id="withdraw-address-hint">Укажите адрес именно для выбранной сети.</small>
+          <p id="withdraw-address-status" class="withdraw-address-status" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="withdraw-amount-card">
+        <div class="withdraw-amount-heading"><label for="withdraw-amount">Сумма вывода</label><span>МИНИМУМ 10 USDT</span></div>
+        <div class="withdraw-amount-control">
+          <input id="withdraw-amount" type="number" min="10" step="0.01" inputmode="decimal" placeholder="10.00" required>
+          <span class="withdraw-currency"><img src="./assets/tether-usdt-icon.png" alt="" aria-hidden="true">USDT</span>
+        </div>
+      </div>
+      <p id="withdraw-available" class="withdraw-available"></p>
+      <p id="withdraw-status" class="form-status" aria-live="polite"></p>
+      <button id="withdraw-submit" class="primary-button" type="submit">Создать заявку</button>
+    </form>
+  </section>
   <section id="xrocket-choice-modal" class="info-modal" hidden aria-modal="true" role="dialog" aria-labelledby="xrocket-choice-title">
     <div class="info-modal-dialog xrocket-choice-dialog">
       <div class="checkout-header"><div><span id="external-payment-provider" class="checkout-kicker">ОПЛАТА</span><h2 id="xrocket-choice-title">Как оплатить?</h2></div><button id="xrocket-choice-close" class="modal-close" type="button" aria-label="Закрыть">×</button></div>
@@ -483,6 +597,6 @@
       </article>
     </div>
   </section>
-  <script src="./app.js?v=195"></script>
+  <script src="./app.js?v=211"></script>
 </body>
 </html>
