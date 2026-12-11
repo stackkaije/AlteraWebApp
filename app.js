@@ -44,6 +44,25 @@ let lootboxOpening = false;
 
 tg?.ready();
 tg?.expand();
+function syncTelegramSafeAreas() {
+  const safeArea = tg?.safeAreaInset || {};
+  const contentSafeArea = tg?.contentSafeAreaInset || {};
+  const fullscreenInset = tg?.isFullscreen && !(Number(contentSafeArea.top) > 0) ? 44 : 0;
+  const inset = (name) => Math.max(
+    Number(safeArea[name]) || 0,
+    Number(contentSafeArea[name]) || 0,
+  );
+
+  document.documentElement.classList.toggle("telegram-fullscreen", Boolean(tg?.isFullscreen));
+  document.documentElement.style.setProperty("--tg-safe-area-top", `${inset("top") + fullscreenInset}px`);
+  document.documentElement.style.setProperty("--tg-safe-area-right", `${inset("right")}px`);
+  document.documentElement.style.setProperty("--tg-safe-area-bottom", `${inset("bottom")}px`);
+  document.documentElement.style.setProperty("--tg-safe-area-left", `${inset("left")}px`);
+}
+syncTelegramSafeAreas();
+tg?.onEvent?.("safeAreaChanged", syncTelegramSafeAreas);
+tg?.onEvent?.("contentSafeAreaChanged", syncTelegramSafeAreas);
+tg?.onEvent?.("fullscreenChanged", syncTelegramSafeAreas);
 if (lootboxDemoMode) {
   $("lootbox-demo-notice").hidden = false;
   setLootboxBalance(100);
