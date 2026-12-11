@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="ru" data-theme="dark" data-design="night">
+<html lang="ru" data-theme="light" data-design="ice">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#F4F7FC">
   <title>Каталог товаров</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="./style.css?v=228">
+  <link rel="stylesheet" href="./style.css?v=240">
 </head>
 <body>
   <div class="snowfall" aria-hidden="true"></div>
@@ -78,8 +78,12 @@
 
     <section id="catalog-view" class="view active-view">
       <header class="topbar">
-        <h1 class="garland-heading"><span class="garland-wire-layer" aria-hidden="true"><svg class="garland-wire" viewBox="0 0 300 48" preserveAspectRatio="none"><path class="garland-cable" d="M0 24 C25 24 28 7 55 7 S85 41 112 33 S143 8 170 8 S198 42 225 32 S273 24 300 24"/><path class="garland-highlight" d="M0 22 C25 22 28 5 55 5 S85 39 112 31 S143 6 170 6 S198 40 225 30 S273 22 300 22"/></svg></span><span class="holiday-garland" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>Выбери <span>своё.</span></h1>
+        <div class="catalog-brand"><div><span>ALTERA MARKET</span><h1>Каталог <b>товаров</b></h1></div></div>
+        <button class="header-profile-button" type="button" data-view="profile-view" aria-label="Открыть профиль">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M5 20c.7-3.2 3.2-5 7-5s6.3 1.8 7 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
       </header>
+      <div id="category-stories" class="category-stories" aria-label="Категории товаров"></div>
       <div class="catalog-search">
         <div class="search-row">
           <span class="search-icon" aria-hidden="true">⌕</span>
@@ -244,20 +248,16 @@
         </div>
       </div>
       <section id="profile-card" class="profile-card"></section>
-      <button id="withdraw-open" class="profile-purchases-card" type="button">
-        <span class="profile-purchases-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7.5h16v12H4v-12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 10.5h16M8 15h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m15 4 2 2-2 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-        <span><strong>Вывести средства</strong><small>От 10 USDT · CryptoBot, xRocket или кошелёк</small></span><span class="profile-purchases-arrow" aria-hidden="true">›</span>
-      </button>
       <section class="profile-card deposit-card">
         <div class="profile-card-heading"><strong>Пополнить баланс</strong></div>
         <div class="deposit-amounts" role="group" aria-label="Сумма пополнения">
           <button type="button" class="amount-option" data-amount="50"><img class="deposit-amount-icon" src="./assets/tether-usdt-icon.png" alt="" aria-hidden="true">50</button>
           <button type="button" class="amount-option" data-amount="75"><img class="deposit-amount-icon" src="./assets/tether-usdt-icon.png" alt="" aria-hidden="true">75</button>
-          <button type="button" class="amount-option active" data-amount="100"><img class="deposit-amount-icon" src="./assets/tether-usdt-icon.png" alt="" aria-hidden="true">100</button>
+          <button type="button" class="amount-option" data-amount="100"><img class="deposit-amount-icon" src="./assets/tether-usdt-icon.png" alt="" aria-hidden="true">100</button>
           <button type="button" class="amount-option" data-amount="250"><img class="deposit-amount-icon" src="./assets/tether-usdt-icon.png" alt="" aria-hidden="true">250</button>
           <button type="button" class="amount-option" data-amount="500"><img class="deposit-amount-icon" src="./assets/tether-usdt-icon.png" alt="" aria-hidden="true">500</button>
         </div>
-        <label class="deposit-custom"><span>Введите свою сумму</span><input id="deposit-amount" type="number" min="1" max="10000" step="0.01" value="100"></label>
+        <label class="deposit-custom"><span>Введите свою сумму</span><input id="deposit-amount" type="number" min="1" max="10000" step="0.01"></label>
         <div class="deposit-providers" role="group" aria-label="Способ пополнения">
           <button type="button" class="provider-option active" data-provider="cryptobot">
             <img class="provider-icon" src="./assets/cryptobot-icon.png" alt="">
@@ -267,15 +267,23 @@
             <img class="provider-icon" src="./assets/xrocket-icon.png" alt="">
             <span>xRocket</span>
           </button>
-          <button type="button" class="provider-option" data-provider="stars">
+          <button type="button" class="provider-option" disabled aria-label="Heleket (отключен)">
+            <img class="provider-icon" src="./assets/heleket-icon.png" alt="">
+            <span>Heleket (отключен)</span>
+          </button>
+          <button type="button" class="provider-option" disabled aria-label="Telegram Stars (отключено)">
             <img class="provider-icon" src="./assets/telegram-stars-icon.png" alt="">
-            <span>Telegram Stars</span>
+            <span>Telegram Stars (отключено)</span>
           </button>
         </div>
         <button id="deposit-submit" class="primary-button" type="button">Пополнить через Crypto Pay</button>
         <p id="deposit-status" class="form-status"></p>
       </section>
       <button class="profile-purchases-card" type="button" data-view="history-view" data-history-tab="purchases"><span class="profile-purchases-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8.5h14l-1 12H6l-1-12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9M9 13.5l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><strong>Мои покупки</strong><small>История заказов и выданных товаров</small></span><span class="profile-purchases-arrow" aria-hidden="true">›</span></button>
+      <button id="withdraw-open" class="profile-purchases-card" type="button">
+        <span class="profile-purchases-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7.5h16v12H4v-12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 10.5h16M8 15h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m15 4 2 2-2 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span><strong>Вывести средства</strong><small>От 10 USDT · CryptoBot, xRocket или кошелёк</small></span><span class="profile-purchases-arrow" aria-hidden="true">›</span>
+      </button>
       <button class="profile-purchases-card" type="button" data-view="history-view" data-history-tab="withdrawals"><span class="profile-purchases-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 18v2h14v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><strong>История выводов</strong><small>Заявки и их текущий статус</small></span><span class="profile-purchases-arrow" aria-hidden="true">›</span></button>
       <section id="referral-card" class="profile-card referral-card"></section>
       <div class="promo-box">
@@ -396,7 +404,7 @@
           <button id="pay-balance" class="pay-button">Оплатить с баланса</button>
           <button id="pay-cryptobot" class="pay-button secondary" aria-label="Оплатить через Crypto Pay"><img class="provider-icon" src="./assets/cryptobot-icon.png" alt=""><span>Crypto Pay</span></button>
           <button id="pay-xrocket" class="pay-button secondary" aria-label="Оплатить через xRocket"><img class="provider-icon" src="./assets/xrocket-icon.png" alt=""><span>xRocket</span></button>
-          <button id="pay-stars" class="pay-button secondary" aria-label="Оплатить через Telegram Stars"><img class="provider-icon" src="./assets/telegram-stars-icon.png" alt=""><span>Telegram Stars</span></button>
+          <button id="pay-stars" class="pay-button secondary" disabled aria-label="Оплата Telegram Stars временно отключена"><img class="provider-icon" src="./assets/telegram-stars-icon.png" alt=""><span>Telegram Stars (отключено)</span></button>
         </div>
       </div>
       <section id="payment-waiting" class="payment-waiting" hidden aria-live="polite">
@@ -433,9 +441,9 @@
           <img class="provider-icon" src="./assets/xrocket-icon.png" alt="">
           <span><strong>xRocket</strong><small>Пополнение криптовалютой</small></span><b aria-hidden="true">›</b>
         </button>
-        <button type="button" class="balance-provider-option" data-balance-provider="stars">
+        <button type="button" class="balance-provider-option" data-balance-provider="stars" disabled aria-label="Telegram Stars временно отключены">
           <img class="provider-icon" src="./assets/telegram-stars-icon.png" alt="">
-          <span><strong>Telegram Stars</strong><small>Оплата звёздами Telegram</small></span><b aria-hidden="true">›</b>
+          <span><strong>Telegram Stars</strong><small>Временно отключено</small></span><b aria-hidden="true">›</b>
         </button>
       </div>
       <p id="balance-sheet-status" class="form-status" aria-live="polite"></p>
@@ -542,17 +550,18 @@
       <div class="product-actions"><button id="success-history" class="primary-button" type="button">Подтвердить</button></div>
     </div>
   </section>
-  <section id="news-modal" class="info-modal" hidden aria-modal="true" role="dialog" aria-label="Обновление от 13.11.2026">
+  <section id="news-modal" class="info-modal" hidden aria-modal="true" role="dialog" aria-label="Обновление от 11.12.2026">
     <div class="info-modal-dialog news-dialog">
       <div class="checkout-header news-header">
         <button id="news-modal-close" class="modal-close" type="button" aria-label="Закрыть">×</button>
       </div>
       <article class="news-post">
-        <h3>Обновление от 13.11.2026</h3>
+        <h3>Обновление от 11.12.2026</h3>
         <ul>
-          <li>Внесены особо важные технические правки по выдаче товара;</li>
-          <li>Исправили баг, вызывающий редкие случаи, когда при покупке товара бот выдавал уже нерабочую ссылку на сайт;</li>
-          <li>Мелкие правки, доработки и улучшения проекта и общей визуальной составляющей.</li>
+          <li>Добавили сторис Госключа и Т-Банка и дату последнего пополнения товаров;</li>
+          <li>Добавили зимний снежный декор для карточек и нижней панели;</li>
+          <li>Добавили Heleket как отключённый способ оплаты, Telegram Stars временно отключили;</li>
+          <li>Упростили пополнение баланса: сумма теперь вводится вручную.</li>
         </ul>
       </article>
       <hr class="news-divider">
@@ -600,6 +609,6 @@
       </article>
     </div>
   </section>
-  <script src="./app.js?v=212"></script>
+  <script src="./app.js?v=220"></script>
 </body>
 </html>

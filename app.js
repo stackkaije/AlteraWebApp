@@ -8,6 +8,7 @@ const statusNode = $("status");
 const checkoutNode = $("checkout");
 const quantityNode = $("quantity");
 let categories = [];
+let activeStoryCategory = "all";
 let cart = loadCart();
 let selected = null;
 let quantity = 1;
@@ -279,16 +280,31 @@ $("refresh-catalog").addEventListener("click", () => {
 $("promo-apply").addEventListener("click", () => applyPromo($("promo-input"), $("promo-status")));
 $("checkout-promo-apply").addEventListener("click", () => applyPromo($("checkout-promo"), $("checkout-promo-status")));
 $("search").addEventListener("input", renderCatalog);
-$("category-filter").addEventListener("change", renderCatalog);
+$("category-filter").addEventListener("change", () => {
+  activeStoryCategory = $("category-filter").value;
+  document.querySelectorAll(".category-story").forEach((story) => story.classList.toggle("active", story.dataset.storyCategory === activeStoryCategory));
+  renderCatalog();
+});
 $("sort").addEventListener("change", renderCatalog);
 $("stock-filter").addEventListener("change", renderCatalog);
 $("popular-queries").addEventListener("click", (event) => {
   const button = event.target.closest("[data-query]");
   if (button) { $("search").value = button.dataset.query; renderCatalog(); }
 });
+$("category-stories").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-story-category]");
+  if (!button) return;
+  activeStoryCategory = button.dataset.storyCategory;
+  const hasCategoryOption = [...$("category-filter").options].some((option) => option.value === activeStoryCategory);
+  $("category-filter").value = activeStoryCategory === "goskey" || !hasCategoryOption ? "all" : activeStoryCategory;
+  document.querySelectorAll(".category-story").forEach((story) => story.classList.toggle("active", story === button));
+  renderCatalog();
+});
 $("reset-filters").addEventListener("click", () => {
   $("search").value = "";
   $("category-filter").value = "all";
+  activeStoryCategory = "all";
+  document.querySelectorAll(".category-story").forEach((story) => story.classList.toggle("active", story.dataset.storyCategory === "all"));
   $("sort").value = "default";
   $("stock-filter").value = "all";
   saveCatalogFilters();
@@ -659,7 +675,7 @@ function renderLootboxes(boxes) {
       <div class="lootbox-card-copy">
         <span class="lootbox-card-range">${lootboxMoney(minPrize)} — ${lootboxMoney(maxPrize)} <img src="./assets/tether-usdt-icon.png" alt="USDT"></span>
         <h3>${escapeHtml(String(box.name || "Секретный бокс"))}</h3>
-        <div class="lootbox-prizes-label">ВОЗМОЖНЫЕ ПРИЗЫ · <img src="./assets/tether-usdt-icon.png" alt="USDT"></div>
+        <div class="lootbox-prizes-label">ПРИЗЫ · <img src="./assets/tether-usdt-icon.png" alt="USDT"></div>
         <div class="lootbox-prize-list">${prizeChips}</div>
       </div>
       <button class="lootbox-open-button" type="button" data-lootbox-open="${escapeHtml(String(box.id))}">
@@ -739,8 +755,20 @@ async function openLootbox(button) {
       const demoPrizes = (Array.isArray(box.prizes) ? box.prizes : [])
         .map(Number)
         .filter((prize) => Number.isFinite(prize) && prize > 0);
-      if (!demoPrizes.length) throw new Error("Для этой коробки нет демо-призов.");
-      const prize = demoPrizes[Math.floor(Math.random() * demoPrizes.length)];
+      const demoOdds = Array.isArray(box.prize_odds) ? box.prize_odds.map(Number) : [];
+      if (!demoPrizes.length || demoOdds.length !== demoPrizes.length
+        || demoOdds.some((odds) => !Number.isInteger(odds) || odds < 0)
+        || demoOdds.reduce((total, odds) => total + odds, 0) !== 10000) {
+        throw new Error("Не удалось загрузить корректные шансы демо-призов.");
+      }
+      const roll = Math.floor(Math.random() * 10000);
+      let cumulativeOdds = 0;
+      const prizeIndex = demoOdds.findIndex((odds) => {
+        cumulativeOdds += odds;
+        return roll < cumulativeOdds;
+      });
+      if (prizeIndex < 0) throw new Error("Не удалось определить демо-приз.");
+      const prize = demoPrizes[prizeIndex];
       showLootboxResult({
         box_name: box.name,
         cost: Number(box.price),
@@ -987,7 +1015,7 @@ async function openProductPage(item) {
           </div>` : ""}
         </div>
       </div>
-      <section class="product-section product-description-section"><h2>Описание</h2><div class="product-description is-expanded"><p>${escapeHtml(product.description || "Описание отсутствует.")}</p></div></section>
+      <section class="product-section product-description-section"><h2>Описание товара</h2><div class="product-description is-expanded"><p>${formatCardDescription(product.description || "Описание отсутствует.")}</p></div></section>
       <section class="product-section"><h2>Отзывы</h2>${reviews.length ? `<div class="product-review-list">${reviews.slice(0, 3).map((review) => `<article class="review-line"><strong>★ ${Number(review.rating)}</strong><p>${escapeHtml(review.text || "")}</p></article>`).join("")}</div>` : `<p class="muted">Отзывов пока нет.</p>`}${canReview ? `<div class="review-form"><label>Ваша оценка <select id="review-rating"><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select></label><textarea id="review-text" maxlength="1000" placeholder="Расскажите о товаре"></textarea><button id="review-submit" class="secondary-button" type="button">Оставить отзыв</button><p id="review-status" class="form-status"></p></div>` : `<p class="muted">Оставить отзыв можно после покупки этого товара.</p>`}</section>
       <section class="product-section"><h2>Похожие товары</h2><div class="similar-products">${categories.filter((entry) => entry.id !== product.id && entry.group === product.group).slice(0, 3).map(cardTemplate).join("") || `<p class="muted">Похожих товаров пока нет.</p>`}</div></section>`;
     const buyButton = $("product-buy");
@@ -1017,7 +1045,11 @@ function renderCatalog() {
   const sort = $("sort").value;
   saveCatalogFilters();
   let visible = categories.filter((item) =>
-    (group === "all" || (item.group || "other") === group) &&
+    (activeStoryCategory === "goskey"
+      ? (item.group || "other") === "gy_1970" && isGoskeyProduct(item)
+      : activeStoryCategory !== "all"
+        ? (item.group || "other") === activeStoryCategory
+        : group === "all" || (item.group || "other") === group) &&
     (stockFilter !== "in-stock" || item.stock > 0) &&
     matchesSearch(item, query)
   );
@@ -1097,15 +1129,36 @@ function renderCatalogSkeleton(count = 6) {
   statusNode.hidden = true;
 }
 
+function formatCardDescription(value) {
+  const description = String(value || "Моментальная выдача после оплаты")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]+(\[!\])/g, "\n$1")
+    .replace(/[ \t]+(Происхождение\s*:)/giu, "\n$1")
+    .replace(/[ \t]+(Подойд[её]т под\s*:)/giu, "\n$1")
+    .replace(/[ \t]+—[ \t]*/g, "\n— ")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+  return escapeHtml(description).replace(/\n/g, "<br>");
+}
+
 function cardTemplate(item) {
   const rating = Number(item.rating || 0);
   const reviews = Number(item.reviews_count || 0);
+  const restockDate = formatRestockDate(item.updated_at);
+  const category = groupTitle(item.group || "other");
+  const categoryMark = category.match(/[A-ZА-ЯЁ]/u)?.[0] || category.charAt(0).toUpperCase();
   const badges = (item.badges || []).slice(0, 2)
     .map((badge) => `<span class="badge">${escapeHtml(badge)}</span>`).join("");
   return `<article class="card" data-product-id="${item.id}" tabindex="0" aria-label="${escapeHtml(item.name)}" data-tilt-card>
     <div class="product-card-main">
+      <div class="product-art" aria-hidden="true">
+        <span class="product-art-label">${escapeHtml(category)}</span>
+        <span class="product-art-mark">${escapeHtml(categoryMark)}</span>
+        <span class="product-art-orbit"></span>
+      </div>
       <div class="product-card-copy">
         <div class="card-top"><span class="pill">${escapeHtml(groupTitle(item.group || "other"))}</span><button class="favorite-button ${item.favorite ? "is-favorite" : ""}" data-favorite-id="${item.id}" aria-label="${item.favorite ? "Удалить из избранного" : "Добавить в избранное"}" aria-pressed="${Boolean(item.favorite)}">${favoriteIcon(item.favorite)}</button></div>
+        ${restockDate ? `<span class="product-restock-pill">${escapeHtml(restockDate)}</span>` : ""}
         ${badges ? `<div class="badges">${badges}</div>` : ""}
         <h2>${escapeHtml(item.name)}</h2>
         <p class="description">${escapeHtml(item.description || "Моментальная выдача после оплаты")}</p>
@@ -1119,12 +1172,46 @@ function cardTemplate(item) {
   </article>`;
 }
 
+function formatRestockDate(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+
+  const now = new Date();
+  const dayStart = (value) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
+  const daysAgo = Math.floor((dayStart(now) - dayStart(date)) / 86400000);
+  const dateLabel = daysAgo === 0
+    ? "сегодня"
+    : daysAgo === 1
+      ? "вчера"
+      : date.toLocaleDateString("ru-RU", {
+        day: "numeric",
+        month: "short",
+        ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
+      });
+  const timeLabel = date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  return `Пополнено ${dateLabel}, ${timeLabel}`;
+}
+
 function favoriteIcon(isFavorite) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.2 5.9-.9L12 3.5Z" ${isFavorite ? 'fill="currentColor"' : 'fill="none"'} stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
 function groupTitle(group) {
   return { l0gu_1970: "Мобильные операторы", gy_1970: "Госуслуги", tbank: "Банковские аккаунты", other: "Другие товары" }[group] || group;
+}
+function isGoskeyProduct(item) {
+  return /госключ|под\s*гк/i.test(item.name || "");
+}
+function categoryStoryTemplate(group) {
+  const title = group === "tbank" ? "Т-Банк" : groupTitle(group);
+  const image = group === "gy_1970"
+    ? '<img src="./assets/gosuslugi-logo.jpg" alt="">'
+    : group === "tbank"
+      ? '<img src="./assets/tbank-logo.jpg" alt="">'
+      : "";
+  const icon = image || escapeHtml(title.slice(0, 1));
+  return `<button class="category-story" type="button" data-story-category="${escapeHtml(group)}"><span>${icon}</span><small>${escapeHtml(title)}</small></button>`;
 }
 function handleCardTilt(event) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || event.pointerType === "touch") return;
@@ -1413,6 +1500,10 @@ function setBalanceSheetAmount(amount) {
 }
 
 async function startBalanceSheetDeposit(provider) {
+  if (provider === "stars") {
+    $("balance-sheet-status").textContent = "Оплата Telegram Stars временно отключена.";
+    return;
+  }
   if (!await waitForTelegramInitData()) {
     $("balance-sheet-status").textContent = "Откройте приложение из Telegram.";
     return;
@@ -1500,7 +1591,7 @@ async function startBalanceSheetDeposit(provider) {
     $("balance-sheet-status").textContent = error.message;
     showToast(error.message, "error");
   } finally {
-    providerButtons.forEach((button) => button.disabled = false);
+    providerButtons.forEach((button) => button.disabled = button.dataset.balanceProvider === "stars");
   }
 }
 
@@ -1532,11 +1623,11 @@ async function applyPromo(input, output) {
 }
 
 function submitPurchase(payment) {
-  if (!tg) { setStatus("Откройте Web App внутри Telegram для покупки."); return; }
-  if (payment === "stars" && checkoutMode === "cart") {
-    $("checkout-promo-status").textContent = "Telegram Stars доступны для одного товара. Для корзины используйте баланс или xRocket.";
+  if (payment === "stars") {
+    $("checkout-promo-status").textContent = "Оплата Telegram Stars временно отключена.";
     return;
   }
+  if (!tg) { setStatus("Откройте Web App внутри Telegram для покупки."); return; }
   const lines = checkoutLines();
   if (!lines.length || lines.some((line) => !categories.find((item) => item.id === line.id))) return;
   const purchaseLines = lines.map((line) => ({ id: line.id, quantity: line.quantity }));
@@ -1630,7 +1721,7 @@ function submitPurchase(payment) {
       setStatus(error.message);
     } finally {
       payButtons.forEach((button) => {
-        button.disabled = false;
+        button.disabled = button.id === "pay-stars";
         button.classList.remove("is-loading");
         button.removeAttribute("aria-busy");
       });
@@ -2489,6 +2580,10 @@ async function copyText(value) {
   input.remove();
 }
 async function startDeposit() {
+  if (depositProvider === "stars") {
+    $("deposit-status").textContent = "Оплата Telegram Stars временно отключена.";
+    return;
+  }
   if (!await waitForTelegramInitData()) {
     showToast("Откройте приложение из Telegram", "error");
     return;
@@ -2659,6 +2754,12 @@ async function loadCatalog({ showLoading = true } = {}) {
     $("popular-queries").innerHTML = popularQueries.map((query) => `<button type="button" class="query-chip" data-query="${escapeHtml(query)}">${escapeHtml(query)}</button>`).join("");
     const groups = [...new Set(categories.map((item) => item.group || "other"))];
     $("category-filter").innerHTML = `<option value="all">Все категории</option>` + groups.map((group) => `<option value="${escapeHtml(group)}">${escapeHtml(groupTitle(group))}</option>`).join("");
+    const hasGoskeyProducts = categories.some(isGoskeyProduct);
+    const storyGroups = groups.includes("tbank") ? groups : [...groups, "tbank"];
+    $("category-stories").innerHTML = `<button class="category-story active" type="button" data-story-category="all"><span>✦</span><small>Все</small></button>` +
+      storyGroups.filter((group) => group !== "tbank").map(categoryStoryTemplate).join("") +
+      (hasGoskeyProducts ? '<button class="category-story" type="button" data-story-category="goskey"><span><img src="./assets/gosuslugi-key-logo.jpg" alt=""></span><small>Госключ</small></button>' : "") +
+      categoryStoryTemplate("tbank");
     const savedCategory = $("category-filter").dataset.savedValue;
     if (savedCategory && groups.includes(savedCategory)) $("category-filter").value = savedCategory;
     cart = cart.filter((line) => categories.some((item) => item.id === line.id));
