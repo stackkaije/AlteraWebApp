@@ -44,6 +44,8 @@ let lootboxOpening = false;
 
 tg?.ready();
 tg?.expand();
+tg?.setHeaderColor?.("#17212B");
+tg?.setBackgroundColor?.("#17212B");
 function syncTelegramSafeAreas() {
   const safeArea = tg?.safeAreaInset || {};
   const contentSafeArea = tg?.contentSafeAreaInset || {};
@@ -63,6 +65,7 @@ syncTelegramSafeAreas();
 tg?.onEvent?.("safeAreaChanged", syncTelegramSafeAreas);
 tg?.onEvent?.("contentSafeAreaChanged", syncTelegramSafeAreas);
 tg?.onEvent?.("fullscreenChanged", syncTelegramSafeAreas);
+
 if (lootboxDemoMode) {
   $("lootbox-demo-notice").hidden = false;
   setLootboxBalance(100);
@@ -402,9 +405,8 @@ document.body.addEventListener("click", (event) => {
   if (retry.dataset.retry === "favorites") loadFavorites();
   if (retry.dataset.retry === "catalog") loadCatalog();
 });
-document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", (event) => {
+function activateTab(tab) {
   if (tab.dataset.view === "lootboxes-view" && localStorage.getItem(lootboxWarningKey) !== "true") {
-    event.preventDefault();
     showLootboxWarning();
     return;
   }
@@ -413,7 +415,87 @@ document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click",
     return;
   }
   showView(tab.dataset.view);
+}
+
+const tabs = [...document.querySelectorAll(".tab")];
+const tabsBar = document.querySelector(".tabs");
+let tabDrag = null;
+let pointerHandledTabClick = false;
+
+function tabAtPoint(clientX, clientY) {
+  const element = document.elementFromPoint(clientX, clientY);
+  return element?.closest(".tab") || null;
+}
+
+function previewTab(tab) {
+  tabs.forEach((item) => item.classList.toggle("is-preview", item === tab));
+}
+
+tabs.forEach((tab) => tab.addEventListener("click", (event) => {
+  if (pointerHandledTabClick) {
+    event.preventDefault();
+    pointerHandledTabClick = false;
+    return;
+  }
+  activateTab(tab);
 }));
+
+tabsBar?.addEventListener("pointerdown", (event) => {
+  const tab = event.target.closest(".tab");
+  if (!tab || event.pointerType === "mouse" && event.button !== 0) return;
+  tabDrag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    dragged: false,
+    target: tab,
+  };
+  tabsBar.setPointerCapture?.(event.pointerId);
+});
+
+tabsBar?.addEventListener("pointermove", (event) => {
+  if (!tabDrag || tabDrag.pointerId !== event.pointerId) return;
+  const distance = Math.hypot(event.clientX - tabDrag.startX, event.clientY - tabDrag.startY);
+  if (distance > 8) tabDrag.dragged = true;
+  if (!tabDrag.dragged) return;
+  event.preventDefault();
+  tabsBar.classList.add("is-dragging");
+  const target = tabAtPoint(event.clientX, event.clientY);
+  if (target && tabs.includes(target)) {
+    tabDrag.target = target;
+    previewTab(target);
+  }
+}, { passive: false });
+
+function finishTabDrag(event, cancelled = false) {
+  if (!tabDrag || tabDrag.pointerId !== event.pointerId) return;
+  const target = tabDrag.target;
+  tabDrag = null;
+  tabsBar.classList.remove("is-dragging");
+  previewTab(null);
+  if (tabsBar.hasPointerCapture?.(event.pointerId)) tabsBar.releasePointerCapture(event.pointerId);
+  if (cancelled) return;
+  pointerHandledTabClick = true;
+  activateTab(target);
+}
+
+tabsBar?.addEventListener("pointerup", (event) => finishTabDrag(event));
+tabsBar?.addEventListener("pointercancel", (event) => finishTabDrag(event, true));
+
+let lastScrollY = window.scrollY;
+let navSpreadResetTimer = null;
+window.addEventListener("scroll", () => {
+  const currentScrollY = window.scrollY;
+  const delta = currentScrollY - lastScrollY;
+  lastScrollY = currentScrollY;
+  if (Math.abs(delta) < 2) return;
+  const spread = Math.min(9, Math.max(0, Math.abs(delta) * .7));
+  tabsBar?.style.setProperty("--nav-spread", `${spread}px`);
+  window.clearTimeout(navSpreadResetTimer);
+  navSpreadResetTimer = window.setTimeout(() => {
+    tabsBar?.style.setProperty("--nav-spread", "0px");
+  }, 160);
+}, { passive: true });
 document.body.addEventListener("click", (event) => {
   const button = event.target.closest("[data-lootbox-open]");
   if (button) openLootbox(button);
@@ -1027,7 +1109,7 @@ async function openProductPage(item) {
         </div>
         <div class="product-drop-purchase">
           <div class="product-drop-price"><span>Цена</span><strong>${Number(product.price).toFixed(2)} <img class="tether-price-icon product-tether-icon" src="./assets/tether-usdt-icon.png" alt="" aria-label="Tether"></strong></div>
-          ${product.stock > 0 ? `<p class="product-drop-fulfillment">Моментальная выдача после оплаты</p>` : ""}
+          ${product.instant_delivery !== false ? `<p class="product-drop-fulfillment">Моментальная выдача после оплаты</p>` : ""}
           ${product.stock > 0 ? `<div class="product-actions product-drop-actions">
             <button id="product-buy" class="primary-button">${product.has_purchased_category === true ? "Купить снова" : "Купить сейчас"}</button>
             <button id="product-cart" class="secondary-button">В корзину</button>

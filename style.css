@@ -17,6 +17,8 @@
 * { box-sizing: border-box; }
 html { background: var(--bg); scroll-behavior: smooth; transition: background-color .28s ease, color .28s ease; }
 html, body { touch-action: manipulation; }
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
 body { position: relative; isolation: isolate; margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding-bottom: max(env(safe-area-inset-bottom), var(--tg-safe-area-bottom, 0px)); transition: background-color .28s ease, color .28s ease; }
 body::before, body::after { content: ""; position: fixed; z-index: 0; width: 48vw; height: 48vw; max-width: 560px; max-height: 560px; border-radius: 50%; pointer-events: none; filter: blur(72px); opacity: .13; transform: translate3d(calc(var(--pointer-x, 50) * 1%), calc(var(--pointer-y, 50) * 1%), 0); transition: transform 1.8s cubic-bezier(.2,.7,.2,1); }
 body::before { top: -20vw; left: -14vw; background: #20aaf0; animation: ambient-drift 18s ease-in-out infinite alternate; }
@@ -280,7 +282,7 @@ h2 { margin-bottom: 0; font-size: 22px; letter-spacing: -.03em; }
 .query-chip { border: 1px solid var(--line); border-radius: 999px; padding: 5px 9px; background: var(--soft); color: var(--muted); font-size: 11px; }
 .search-row input { flex: 1; height: 38px; }
 .refresh-button { width: 38px; height: 38px; flex: 0 0 38px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); color: var(--text); font-size: 20px; line-height: 1; }
-.refresh-button:hover { border-color: var(--text); transform: rotate(90deg); transition: .2s; }
+.refresh-button:hover { border-color: var(--text); }
 .toolbar input, .promo-row input, select { min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: 11px; padding: 12px 13px; background: var(--panel); color: var(--text); outline: 0; }
 .search-row input { padding: 9px 10px; }
 .toolbar input:focus, input:focus, select:focus { border-color: #a7a7af; }
@@ -2074,7 +2076,7 @@ button.is-loading::after { content: ""; position: absolute; width: 1em; height: 
 /* Winter holiday accents */
 .snowfall {
   position: fixed;
-  z-index: 8;
+  z-index: 0;
   inset: -12px 0 0;
   overflow: hidden;
   pointer-events: none;
@@ -4818,5 +4820,674 @@ body.lootbox-warning-open { overflow: hidden; }
   :root[data-design="ice"] .tabs::after {
     animation: none;
   }
+}
+
+/* Telegram-like dark theme */
+:root[data-design="telegram"] {
+  color-scheme: dark;
+  --bg: #17212b;
+  --panel: #232e3c;
+  --card: #232e3c;
+  --soft: #2b3745;
+  --line: #3a4654;
+  --text: #f5f7fa;
+  --muted: #a7b1bd;
+  --accent: #2aabee;
+  --green: #31b57c;
+  --violet: #8f7cff;
+  --danger: #ff6b72;
+  --focus: #2aabee;
+  --overlay: rgba(9, 15, 21, .82);
+  --surface: #232e3c;
+}
+
+:root[data-design="telegram"] html,
+:root[data-design="telegram"] body {
+  background: #17212b;
+  color: #f5f7fa;
+}
+
+:root[data-design="telegram"] body {
+  background:
+    radial-gradient(circle at 100% 0%, rgba(42, 171, 238, .09), transparent 23rem),
+    radial-gradient(circle at 0% 55%, rgba(42, 171, 238, .05), transparent 26rem),
+    #17212b;
+}
+
+:root[data-design="telegram"] body::before,
+:root[data-design="telegram"] body::after {
+  display: none;
+}
+
+:root[data-design="telegram"] .app {
+  padding-top: max(68px, calc(24px + max(env(safe-area-inset-top), var(--tg-safe-area-top, 0px))));
+}
+
+:root[data-design="telegram"] .snowfall {
+  z-index: 0;
+  inset: 0;
+  opacity: .9;
+}
+
+:root[data-design="telegram"] .snowfall::before {
+  opacity: .42;
+  background-image:
+    radial-gradient(2px 2px at 24px 42px, rgba(255,255,255,.75) 0 45%, transparent 58%),
+    radial-gradient(1px 1px at 73px 118px, rgba(225,242,255,.62) 0 50%, transparent 66%),
+    radial-gradient(3px 3px at 119px 29px, rgba(255,255,255,.46) 0 42%, transparent 62%),
+    radial-gradient(1.5px 1.5px at 176px 153px, rgba(235,246,255,.68) 0 44%, transparent 65%),
+    radial-gradient(2px 2px at 225px 78px, rgba(255,255,255,.56) 0 45%, transparent 62%),
+    radial-gradient(1px 1px at 281px 187px, rgba(221,239,255,.58) 0 48%, transparent 68%),
+    radial-gradient(2.5px 2.5px at 329px 47px, rgba(255,255,255,.42) 0 42%, transparent 64%);
+  background-size: 360px 260px;
+  filter: blur(.15px);
+  animation-duration: 27s;
+}
+
+:root[data-design="telegram"] .snowfall::after {
+  opacity: .28;
+  background-image:
+    radial-gradient(1px 1px at 18px 91px, rgba(255,255,255,.72) 0 50%, transparent 70%),
+    radial-gradient(1.5px 1.5px at 61px 18px, rgba(226,243,255,.62) 0 46%, transparent 68%),
+    radial-gradient(1px 1px at 103px 207px, rgba(255,255,255,.64) 0 48%, transparent 70%),
+    radial-gradient(2px 2px at 151px 65px, rgba(239,248,255,.5) 0 44%, transparent 68%),
+    radial-gradient(1px 1px at 205px 129px, rgba(255,255,255,.68) 0 48%, transparent 72%),
+    radial-gradient(1.5px 1.5px at 259px 232px, rgba(225,241,255,.54) 0 44%, transparent 68%),
+    radial-gradient(1px 1px at 313px 99px, rgba(255,255,255,.62) 0 50%, transparent 72%);
+  background-size: 340px 300px;
+  filter: blur(.25px);
+  animation-duration: 39s;
+}
+
+:root[data-design="telegram"] button.buy::before,
+:root[data-design="telegram"] button.cart-add::before,
+:root[data-design="telegram"] button.primary-button::before,
+:root[data-design="telegram"] button.secondary-button::before,
+:root[data-design="telegram"] button.refresh-button::before,
+:root[data-design="telegram"] button.filters-toggle::before,
+:root[data-design="telegram"] button.tab.active::before {
+  z-index: 1;
+  top: -2px;
+  right: 2px;
+  left: 2px;
+  height: 11px;
+  border-radius: 48% 52% 42% 58% / 72% 68% 32% 28%;
+  background:
+    radial-gradient(ellipse at 7% 70%, rgba(255,255,255,.96) 0 19%, transparent 23%),
+    radial-gradient(ellipse at 17% 45%, rgba(243,250,255,.94) 0 25%, transparent 30%),
+    radial-gradient(ellipse at 28% 72%, rgba(255,255,255,.88) 0 21%, transparent 26%),
+    radial-gradient(ellipse at 40% 42%, rgba(255,255,255,.98) 0 27%, transparent 32%),
+    radial-gradient(ellipse at 53% 68%, rgba(227,241,251,.92) 0 23%, transparent 28%),
+    radial-gradient(ellipse at 65% 38%, rgba(255,255,255,.95) 0 29%, transparent 34%),
+    radial-gradient(ellipse at 78% 70%, rgba(241,249,255,.9) 0 22%, transparent 27%),
+    radial-gradient(ellipse at 91% 48%, rgba(255,255,255,.94) 0 24%, transparent 29%),
+    radial-gradient(ellipse at 50% 100%, rgba(198,221,237,.72) 0 32%, transparent 58%);
+  box-shadow:
+    0 2px 4px rgba(207,230,246,.28),
+    0 5px 8px rgba(6,16,25,.22),
+    inset 0 -2px 3px rgba(183,210,230,.34);
+  clip-path: none;
+  filter: drop-shadow(0 1px 1px rgba(255,255,255,.32));
+  opacity: .96;
+  transform: translateY(-2px);
+}
+
+:root[data-design="telegram"] button.tab.active::before {
+  top: -4px;
+  right: 7px;
+  left: 7px;
+  height: 12px;
+  border-radius: 46% 54% 44% 56% / 66% 62% 38% 34%;
+  background:
+    radial-gradient(circle at 10% 65%, rgba(255,255,255,.98) 0 11%, transparent 14%),
+    radial-gradient(circle at 21% 38%, rgba(255,255,255,.94) 0 16%, transparent 20%),
+    radial-gradient(circle at 34% 62%, rgba(244,251,255,.96) 0 18%, transparent 22%),
+    radial-gradient(circle at 48% 35%, rgba(255,255,255,.98) 0 20%, transparent 24%),
+    radial-gradient(circle at 63% 64%, rgba(230,243,252,.94) 0 17%, transparent 21%),
+    radial-gradient(circle at 78% 40%, rgba(255,255,255,.96) 0 19%, transparent 23%),
+    radial-gradient(circle at 91% 65%, rgba(246,252,255,.92) 0 13%, transparent 17%),
+    linear-gradient(180deg, rgba(255,255,255,.96), rgba(205,228,243,.72));
+  box-shadow:
+    0 3px 5px rgba(198,225,244,.28),
+    0 6px 9px rgba(4,12,21,.24),
+    inset 0 -2px 3px rgba(163,199,223,.34);
+  filter: drop-shadow(0 1px 1px rgba(255,255,255,.42));
+  opacity: .98;
+  transform: translateY(-2px);
+  animation: snow-cap-breathe 4.8s ease-in-out infinite alternate;
+}
+
+@keyframes snow-cap-breathe {
+  from { filter: drop-shadow(0 1px 1px rgba(255,255,255,.32)) brightness(.98); }
+  to { filter: drop-shadow(0 2px 3px rgba(255,255,255,.48)) brightness(1.05); }
+}
+
+:root[data-design="telegram"] .app::before,
+:root[data-design="telegram"] .app::after,
+:root[data-design="telegram"] .topbar::before,
+:root[data-design="telegram"] .topbar::after,
+:root[data-design="telegram"] .catalog-brand::before,
+:root[data-design="telegram"] .catalog-brand::after,
+:root[data-design="telegram"] .catalog-brand > div::before,
+:root[data-design="telegram"] .catalog-brand > div::after {
+  display: none !important;
+}
+
+:root[data-design="telegram"] .tabs {
+  border-color: rgba(255, 255, 255, .08);
+  background: rgba(35, 46, 60, .94);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .38), inset 0 1px rgba(255, 255, 255, .05);
+}
+
+:root[data-design="telegram"] .tab.active {
+  background: rgba(42, 171, 238, .16);
+  color: #63c8f7;
+  box-shadow: inset 0 0 0 1px rgba(42, 171, 238, .15);
+}
+
+:root[data-design="telegram"] .card,
+:root[data-design="telegram"] .profile-card,
+:root[data-design="telegram"] .promo-box,
+:root[data-design="telegram"] .cart-summary,
+:root[data-design="telegram"] .info-modal-dialog,
+:root[data-design="telegram"] .checkout-dialog {
+  border-color: #3a4654;
+  background: #232e3c;
+}
+
+:root[data-design="telegram"] .card {
+  display: grid;
+  gap: 14px;
+  padding: 15px;
+  border-radius: 18px;
+  box-shadow: 0 10px 26px rgba(5, 12, 20, .18), inset 0 1px rgba(255, 255, 255, .035);
+  transform: none;
+}
+
+:root[data-design="telegram"] .product-card-main {
+  display: block;
+  min-width: 0;
+}
+
+:root[data-design="telegram"] .product-art {
+  display: none;
+}
+
+:root[data-design="telegram"] .product-card-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+:root[data-design="telegram"] .card-top {
+  width: 100%;
+  gap: 8px;
+}
+
+:root[data-design="telegram"] .card-top .pill {
+  max-width: calc(100% - 42px);
+  overflow: hidden;
+  border: 1px solid rgba(99, 200, 247, .16);
+  border-radius: 999px;
+  background: rgba(42, 171, 238, .08);
+  color: #86d4f8;
+  font-size: 10px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-design="telegram"] .favorite-button {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-color: #465464;
+  border-radius: 11px;
+  background: #293440;
+}
+
+:root[data-design="telegram"] .product-restock-pill {
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, .06);
+  border-radius: 7px;
+  background: rgba(11, 20, 29, .26);
+  color: #aab4bf;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+:root[data-design="telegram"] .product-card-copy .badges {
+  margin-top: 8px;
+}
+
+:root[data-design="telegram"] .product-card-copy h2 {
+  margin: 9px 0 5px;
+  font-size: 17px;
+  line-height: 1.22;
+  letter-spacing: -.025em;
+}
+
+:root[data-design="telegram"] .product-card-copy .description {
+  margin: 0;
+  color: #abb5c0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+:root[data-design="telegram"] .product-card-copy .product-rating {
+  margin: 8px 0 0;
+  color: #f1ca67;
+  font-size: 11px;
+}
+
+:root[data-design="telegram"] .card-bottom {
+  display: grid;
+  grid-template-columns: minmax(92px, .72fr) minmax(150px, 1.28fr);
+  gap: 10px;
+  align-items: end;
+  padding-top: 12px;
+  border-top: 1px solid #3a4654;
+}
+
+:root[data-design="telegram"] .card-price-stock {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+:root[data-design="telegram"] .card-price-stock .price {
+  font-size: 18px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+:root[data-design="telegram"] .card-price-stock .stock {
+  max-width: 100%;
+  justify-self: start;
+  font-size: 9px;
+}
+
+:root[data-design="telegram"] .card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+:root[data-design="telegram"] .card-actions button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 7px;
+  border-radius: 11px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+:root[data-design="telegram"] .buy,
+:root[data-design="telegram"] .primary-button,
+:root[data-design="telegram"] .accent-button,
+:root[data-design="telegram"] .cart-add.is-added {
+  background: #2aabee;
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(42, 171, 238, .18);
+}
+
+:root[data-design="telegram"] .buy:hover,
+:root[data-design="telegram"] .primary-button:hover,
+:root[data-design="telegram"] .accent-button:hover {
+  background: #40b8f3;
+}
+
+:root[data-design="telegram"] .cart-add,
+:root[data-design="telegram"] .secondary-button,
+:root[data-design="telegram"] .pay-button.secondary {
+  border-color: #465464;
+  background: #293440;
+  color: #f5f7fa;
+}
+
+:root[data-design="telegram"] .text-button,
+:root[data-design="telegram"] .banner-kicker,
+:root[data-design="telegram"] .banner-mark,
+:root[data-design="telegram"] .search-icon {
+  color: #63c8f7;
+}
+
+:root[data-design="telegram"] .catalog-search .search-row,
+:root[data-design="telegram"] .filters-toggle,
+:root[data-design="telegram"] .filters-panel-inner > .toolbar {
+  border-color: #3a4654;
+  background: #232e3c;
+}
+
+:root[data-design="telegram"] .catalog-search .refresh-button {
+  background: #2b3745;
+  color: #63c8f7;
+}
+
+:root[data-design="telegram"] .catalog-search {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+:root[data-design="telegram"] .catalog-search .search-row {
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+}
+
+/* Telegram-style search and liquid-glass navigation */
+:root[data-design="telegram"] .catalog-search .search-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 40px;
+  gap: 9px;
+  padding: 5px 6px 5px 13px;
+  border: 1px solid rgba(151, 179, 206, .18);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(47, 59, 73, .96), rgba(35, 46, 60, .96));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .06), 0 10px 24px rgba(4, 10, 18, .22);
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+:root[data-design="telegram"] .catalog-search .search-row:focus-within {
+  border-color: rgba(99, 200, 247, .48);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .08), 0 12px 28px rgba(4, 10, 18, .28), 0 0 0 3px rgba(99, 200, 247, .08);
+}
+
+:root[data-design="telegram"] .catalog-search .search-icon {
+  position: static;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  color: #63c8f7;
+  font-size: 20px;
+  line-height: 1;
+  transform: none;
+  pointer-events: none;
+}
+
+:root[data-design="telegram"] .catalog-search .search-row input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f5f7fa;
+  font-size: 14px;
+  font-weight: 500;
+  outline: none;
+}
+
+:root[data-design="telegram"] .catalog-search .search-row input::placeholder {
+  color: #91a0b2;
+  opacity: 1;
+}
+
+:root[data-design="telegram"] .catalog-search .search-row input::-webkit-search-cancel-button {
+  margin-right: 2px;
+  filter: invert(1) opacity(.55);
+}
+
+:root[data-design="telegram"] .catalog-search .refresh-button {
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, .07);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(62, 78, 96, .95), rgba(39, 51, 66, .95));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .08), 0 5px 12px rgba(0, 0, 0, .18);
+  transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
+}
+
+:root[data-design="telegram"] .catalog-search .refresh-button:active {
+  transform: scale(.94);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, .22);
+}
+
+:root[data-design="telegram"] .tabs {
+  --nav-spread: 0px;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: calc(9px + max(env(safe-area-inset-bottom), var(--tg-safe-area-bottom, 0px)));
+  left: max(10px, env(safe-area-inset-left));
+  gap: 3px;
+  padding: 7px;
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 28px;
+  background:
+    linear-gradient(180deg, rgba(45, 57, 71, .78), rgba(24, 33, 45, .88)),
+    rgba(23, 33, 43, .78);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, .16),
+    inset 0 -1px rgba(0, 0, 0, .22),
+    0 18px 38px rgba(0, 0, 0, .38),
+    0 2px 10px rgba(99, 200, 247, .06);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  isolation: isolate;
+  touch-action: pan-y;
+  transition: padding .25s ease, box-shadow .25s ease;
+}
+
+:root[data-design="telegram"] .tabs::before {
+  position: absolute;
+  z-index: -1;
+  inset: 1px 12%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .08), transparent);
+  content: "";
+  pointer-events: none;
+  filter: blur(7px);
+}
+
+:root[data-design="telegram"] .tab {
+  min-height: 58px;
+  border: 1px solid transparent;
+  border-radius: 21px;
+  color: rgba(221, 231, 240, .64);
+  font-size: 10px;
+  font-weight: 650;
+  transition:
+    transform .28s cubic-bezier(.22, .75, .22, 1),
+    background-color .22s ease,
+    color .22s ease,
+    border-color .22s ease,
+    box-shadow .22s ease;
+  will-change: transform;
+}
+
+:root[data-design="telegram"] .tab:nth-child(1) { transform: translateX(calc(var(--nav-spread) * -.75)); }
+:root[data-design="telegram"] .tab:nth-child(2) { transform: translateX(calc(var(--nav-spread) * -.35)); }
+:root[data-design="telegram"] .tab:nth-child(4) { transform: translateX(calc(var(--nav-spread) * .35)); }
+:root[data-design="telegram"] .tab:nth-child(5) { transform: translateX(calc(var(--nav-spread) * .75)); }
+
+:root[data-design="telegram"] .tab.active {
+  border-color: rgba(255, 255, 255, .13);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .07)),
+    rgba(99, 200, 247, .06);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, .22),
+    inset 0 -1px rgba(0, 0, 0, .12),
+    0 9px 18px rgba(0, 0, 0, .25),
+    0 0 16px rgba(99, 200, 247, .08);
+  color: #fff;
+}
+
+:root[data-design="telegram"] .tabs.is-dragging .tab {
+  transition-duration: .11s;
+}
+
+:root[data-design="telegram"] .tabs.is-dragging .tab.is-preview {
+  border-color: rgba(99, 200, 247, .34);
+  background: rgba(99, 200, 247, .13);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .18), 0 8px 18px rgba(0, 0, 0, .22);
+  color: #fff;
+  transform: translateY(-3px) scale(1.045);
+}
+
+:root[data-design="telegram"] .tabs.is-dragging .tab.is-preview:nth-child(1) { transform: translateX(calc(var(--nav-spread) * -.75)) translateY(-3px) scale(1.045); }
+:root[data-design="telegram"] .tabs.is-dragging .tab.is-preview:nth-child(2) { transform: translateX(calc(var(--nav-spread) * -.35)) translateY(-3px) scale(1.045); }
+:root[data-design="telegram"] .tabs.is-dragging .tab.is-preview:nth-child(4) { transform: translateX(calc(var(--nav-spread) * .35)) translateY(-3px) scale(1.045); }
+:root[data-design="telegram"] .tabs.is-dragging .tab.is-preview:nth-child(5) { transform: translateX(calc(var(--nav-spread) * .75)) translateY(-3px) scale(1.045); }
+
+:root[data-design="telegram"] .tab:active {
+  transform: translateY(1px) scale(.96);
+}
+
+:root[data-design="telegram"] .popular-queries {
+  display: flex;
+  width: 100%;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 1px 0 3px;
+  scrollbar-width: none;
+}
+
+:root[data-design="telegram"] .popular-queries::-webkit-scrollbar {
+  display: none;
+}
+
+:root[data-design="telegram"] .popular-queries .query-chip {
+  flex: 0 0 auto;
+}
+
+:root[data-design="telegram"] .catalog-intro {
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+  margin-bottom: 8px;
+}
+
+:root[data-design="telegram"] .catalog-section-title {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+:root[data-design="telegram"] .catalog-section-title > strong {
+  display: block;
+  overflow: hidden;
+  color: #f5f7fa;
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-design="telegram"] .filters-toggle {
+  width: auto;
+  min-width: 0;
+  flex: 0 0 auto;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid #3a4654;
+  border-radius: 11px;
+  background: #232e3c;
+  color: #63c8f7;
+}
+
+:root[data-design="telegram"] .filters-toggle-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+:root[data-design="telegram"] .filters-chevron {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  margin: 0;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+}
+
+:root[data-design="telegram"] .category-stories {
+  display: flex;
+  gap: 11px;
+  margin: 2px -10px 10px;
+  padding: 5px 10px 8px;
+  overflow-x: auto;
+  border-bottom: 1px solid #34404d;
+  scrollbar-width: none;
+}
+
+:root[data-design="telegram"] .category-stories::-webkit-scrollbar {
+  display: none;
+}
+
+:root[data-design="telegram"] .category-story {
+  display: grid;
+  flex: 0 0 58px;
+  justify-items: center;
+  gap: 5px;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: #a7b1bd;
+}
+
+:root[data-design="telegram"] .category-story > span {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid #17212b;
+  border-radius: 50%;
+  background: #2b3745;
+  color: #63c8f7;
+  box-shadow: 0 0 0 1px #465464;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+:root[data-design="telegram"] .category-story.active > span {
+  border-color: #63c8f7;
+  box-shadow: 0 0 0 2px rgba(42, 171, 238, .18);
+}
+
+:root[data-design="telegram"] .category-story > span img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+:root[data-design="telegram"] .category-story small {
+  width: 58px;
+  overflow: hidden;
+  font-size: 8px;
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-design="telegram"] input,
+:root[data-design="telegram"] select,
+:root[data-design="telegram"] textarea {
+  border-color: #3a4654;
+  background: #232e3c;
+  color: #f5f7fa;
+}
+
+:root[data-design="telegram"] input:focus,
+:root[data-design="telegram"] select:focus,
+:root[data-design="telegram"] textarea:focus {
+  border-color: #2aabee;
+  box-shadow: 0 0 0 3px rgba(42, 171, 238, .14);
 }
 
