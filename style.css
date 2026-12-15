@@ -5313,6 +5313,108 @@ body.lootbox-result-open { overflow: hidden; }
   background: #232e3c;
 }
 
+:root[data-design="telegram"] .profile-heading {
+  position: relative;
+  justify-content: center;
+  min-height: 34px;
+  margin-bottom: 16px;
+}
+
+:root[data-design="telegram"] .profile-heading > div {
+  justify-content: center;
+}
+
+:root[data-design="telegram"] .profile-heading .settings-button {
+  position: absolute;
+  left: 0;
+  border-color: rgba(255, 255, 255, .1);
+  border-radius: 11px;
+  background: linear-gradient(145deg, rgba(52, 65, 80, .95), rgba(30, 40, 52, .95));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .08);
+}
+
+:root[data-design="telegram"] .profile-heading h2 {
+  font-size: 18px;
+  letter-spacing: -.02em;
+}
+
+:root[data-design="telegram"] #profile-card {
+  padding: 24px 18px 18px;
+  border-color: rgba(151, 179, 206, .18);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(99, 200, 247, .12), transparent 42%),
+    linear-gradient(145deg, rgba(42, 53, 67, .98), rgba(25, 34, 45, .98));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .07), 0 14px 32px rgba(3, 9, 16, .24);
+}
+
+:root[data-design="telegram"] .profile-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  text-align: center;
+}
+
+:root[data-design="telegram"] .profile-avatar {
+  width: 108px;
+  height: 108px;
+  flex: 0 0 108px;
+  border: 4px solid rgba(255, 255, 255, .92);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #67cdf8, #2aabee);
+  box-shadow: 0 0 0 3px rgba(99, 200, 247, .18), 0 14px 30px rgba(3, 9, 16, .35);
+  color: #fff;
+  font-size: 40px;
+}
+
+:root[data-design="telegram"] .profile-avatar img {
+  border-radius: inherit;
+}
+
+:root[data-design="telegram"] .profile-identity {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+:root[data-design="telegram"] .profile-main h3 {
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 25px;
+  line-height: 1.12;
+  letter-spacing: -.045em;
+}
+
+:root[data-design="telegram"] .profile-username {
+  justify-content: center;
+  min-height: 0;
+}
+
+:root[data-design="telegram"] .profile-username > span {
+  color: #98a9bb;
+  font-size: 14px;
+  font-weight: 550;
+}
+
+:root[data-design="telegram"] #profile-card .stats {
+  margin-top: 24px;
+}
+
+:root[data-design="telegram"] #profile-card .profile-date {
+  text-align: center;
+}
+
+:root[data-design="telegram"] .deposit-card .profile-card-heading,
+:root[data-design="telegram"] #referral-card .profile-card-heading,
+:root[data-design="telegram"] .promo-box > div:first-child {
+  justify-items: center;
+  text-align: center;
+}
+
 :root[data-design="telegram"] .card {
   display: grid;
   gap: 14px;
@@ -5590,6 +5692,16 @@ body.lootbox-result-open { overflow: hidden; }
   isolation: isolate;
   touch-action: pan-y;
   transition: padding .25s ease, box-shadow .25s ease;
+}
+
+:root[data-design="telegram"] .cart-bar {
+  bottom: calc(94px + max(env(safe-area-inset-bottom), var(--tg-safe-area-bottom, 0px)));
+  border-color: rgba(255, 255, 255, .12);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(45, 57, 71, .96), rgba(24, 33, 45, .96));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .09), 0 14px 30px rgba(0, 0, 0, .36);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
 }
 
 :root[data-design="telegram"] .tabs::before {

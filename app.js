@@ -2050,14 +2050,31 @@ function baseCartTotal() {
 }
 
 async function loadProfile() {
-  const initData = await waitForTelegramInitData();
+  const initData = lootboxDemoMode ? "demo" : await waitForTelegramInitData();
   if (!initData) {
     $("profile-card").innerHTML = `<div class="empty-state">Telegram не передал данные авторизации Mini App. Закройте приложение и откройте его заново кнопкой бота.</div>`;
     $("referral-card").innerHTML = `<div class="empty-state">Нет данных авторизации Telegram.</div>`;
     return;
   }
   try {
-    const data = await api("/api/profile");
+    const data = lootboxDemoMode ? {
+      balance: 1240.50,
+      purchases: 18,
+      created_at: "2025-10-12T10:30:00Z",
+      recovery_phrase_ready: true,
+      is_admin: false,
+      user: {
+        first_name: "Slurpy",
+        last_name: "",
+        username: "SlurpyWNT",
+        id: 104420,
+      },
+      referrals: {
+        count: 7,
+        earnings: 84.25,
+        link: "https://t.me/AlteraStoreBot?start=demo",
+      },
+    } : await api("/api/profile");
     currentBalance = Number(data.balance);
     const user = data.user || {};
     if ($("recovery-setting-status")) {
