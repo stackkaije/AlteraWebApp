@@ -2584,16 +2584,6 @@ button.tab:not(.active)::before { display: none; }
 .lootbox-result-modal[hidden] { display: none; }
 .lootbox-result-modal { position: fixed; z-index: 40; inset: 0; display: grid; place-items: center; padding: 20px; }
 body.lootbox-result-open { overflow: hidden; }
-body.lootbox-warning-open { overflow: hidden; }
-.lootbox-warning-modal { z-index: 35; }
-.lootbox-warning-dialog { max-width: 560px; }
-.lootbox-warning-dialog .checkout-header { margin-bottom: 15px; }
-.lootbox-warning-dialog .checkout-header h2 { margin: 4px 0 0; color: #ffcf8a; font-size: clamp(25px, 7vw, 32px); }
-.lootbox-warning-copy { display: grid; gap: 12px; margin-bottom: 20px; }
-.lootbox-warning-copy p { margin: 0; color: #c1b8ba; font-size: 13px; line-height: 1.6; }
-.lootbox-warning-copy p:last-child { color: #ffcf8a; font-weight: 850; }
-.lootbox-warning-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; }
-.lootbox-warning-actions button { min-height: 44px; }
 .lootbox-result-backdrop { position: absolute; inset: 0; border: 0; background: rgba(3,3,5,.82); backdrop-filter: blur(14px); }
 .lootbox-result-dialog {
   position: relative;
@@ -2639,6 +2629,335 @@ body.lootbox-warning-open { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lootbox-token-logo, .lootbox-art-spark, .lootbox-scroll-hint i, .lootbox-result-art.is-revealing svg, .lootbox-result-art.is-revealing::before { animation: none !important; }
+}
+
+:root[data-design="telegram"] #lootboxes-view {
+  --lootbox-accent: #63c8f7;
+}
+
+:root[data-design="telegram"] .lootbox-hero {
+  gap: 18px;
+  margin-top: 2px;
+  padding: 23px 20px 20px;
+  border: 1px solid rgba(151, 179, 206, .18);
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 92% 5%, rgba(99, 200, 247, .18), transparent 36%),
+    radial-gradient(circle at 10% 95%, rgba(42, 171, 238, .11), transparent 34%),
+    linear-gradient(145deg, rgba(42, 53, 67, .98), rgba(20, 29, 39, .98));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .08), 0 18px 42px rgba(3, 9, 16, .28);
+}
+
+:root[data-design="telegram"] .lootbox-hero::before {
+  position: absolute;
+  z-index: -1;
+  top: -42px;
+  right: -48px;
+  width: 180px;
+  height: 180px;
+  border: 1px solid rgba(99, 200, 247, .14);
+  border-radius: 50%;
+  box-shadow: 0 0 0 26px rgba(99, 200, 247, .025), 0 0 0 52px rgba(99, 200, 247, .018);
+  content: "";
+}
+
+:root[data-design="telegram"] .lootbox-hero::after {
+  border-color: rgba(99, 200, 247, .12);
+  box-shadow: 0 0 0 24px rgba(99, 200, 247, .025), 0 0 0 50px rgba(99, 200, 247, .018);
+}
+
+:root[data-design="telegram"] .lootbox-section-kicker {
+  color: #70cdf8;
+  font-size: 9px;
+}
+
+:root[data-design="telegram"] .lootbox-hero h1 span {
+  color: #63c8f7;
+}
+
+:root[data-design="telegram"] .lootbox-hero-copy p {
+  color: #abb8c6;
+  font-size: 13px;
+}
+
+:root[data-design="telegram"] .lootbox-balance-pill {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 10px 10px 14px;
+  border-color: rgba(255, 255, 255, .1);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .035));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .09), 0 8px 20px rgba(0, 0, 0, .18);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+:root[data-design="telegram"] .lootbox-balance-pill > span {
+  color: #8fa2b5;
+}
+
+:root[data-design="telegram"] .lootbox-balance-pill button {
+  border-color: rgba(99, 200, 247, .18);
+  background: rgba(99, 200, 247, .08);
+  color: #79d4fa;
+}
+
+:root[data-design="telegram"] .lootbox-section-heading {
+  margin-top: 4px;
+}
+
+:root[data-design="telegram"] .lootbox-section-heading h2 {
+  font-size: 24px;
+}
+
+:root[data-design="telegram"] .lootbox-scroll-controls button {
+  border-color: rgba(255, 255, 255, .1);
+  background: linear-gradient(145deg, rgba(52, 65, 80, .95), rgba(30, 40, 52, .95));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .08);
+}
+
+:root[data-design="telegram"] .lootbox-track {
+  gap: 14px;
+  padding-top: 10px;
+  padding-bottom: 22px;
+}
+
+:root[data-design="telegram"] .lootbox-card {
+  --box-accent: #63c8f7;
+  --box-top: #26799f;
+  --box-front: #194960;
+  --box-side: #1f5a73;
+  grid-template-rows: auto 178px auto auto;
+  flex-basis: min(84vw, 340px);
+  min-height: 500px;
+  padding: 17px;
+  border-color: rgba(99, 200, 247, .18);
+  border-radius: 25px;
+  background:
+    radial-gradient(circle at 50% 27%, rgba(99, 200, 247, .19), transparent 42%),
+    linear-gradient(155deg, rgba(39, 51, 65, .98), rgba(18, 27, 37, .98));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .08), 0 18px 36px rgba(3, 9, 16, .3);
+}
+
+:root[data-design="telegram"] .lootbox-card:nth-child(2) {
+  --box-accent: #f1c76f;
+  --box-top: #936c21;
+  --box-front: #604619;
+  --box-side: #785720;
+  border-color: rgba(241, 199, 111, .22);
+  background: radial-gradient(circle at 50% 27%, rgba(241, 199, 111, .18), transparent 42%), linear-gradient(155deg, #2d2b29, #17191d);
+}
+
+:root[data-design="telegram"] .lootbox-card:nth-child(3) {
+  --box-accent: #b795ff;
+  --box-top: #6952a5;
+  --box-front: #463672;
+  --box-side: #573f87;
+  border-color: rgba(183, 149, 255, .24);
+  background: radial-gradient(circle at 50% 27%, rgba(183, 149, 255, .19), transparent 42%), linear-gradient(155deg, #2b2938, #171820);
+}
+
+:root[data-design="telegram"] .lootbox-card:nth-child(4) {
+  --box-accent: #ff8aa2;
+  --box-top: #9e4158;
+  --box-front: #682c3e;
+  --box-side: #80364b;
+  border-color: rgba(255, 138, 162, .24);
+  background: radial-gradient(circle at 50% 27%, rgba(255, 138, 162, .18), transparent 42%), linear-gradient(155deg, #32252b, #17171b);
+}
+
+:root[data-design="telegram"] .lootbox-card:hover {
+  border-color: var(--box-accent);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 22px 42px rgba(3, 9, 16, .38), 0 0 24px color-mix(in srgb, var(--box-accent) 12%, transparent);
+}
+
+:root[data-design="telegram"] .lootbox-card-top {
+  align-items: center;
+  justify-content: flex-start;
+  color: #7f91a4;
+  font-size: 9px;
+}
+
+:root[data-design="telegram"] .lootbox-card-top .lootbox-tier {
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--box-accent) 25%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--box-accent) 9%, transparent);
+  color: var(--box-accent);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+:root[data-design="telegram"] .lootbox-card-art {
+  perspective: 650px;
+}
+
+:root[data-design="telegram"] .lootbox-art-glow {
+  bottom: 12px;
+  width: 145px;
+  height: 58px;
+  background: var(--box-accent);
+  filter: blur(31px);
+  opacity: .34;
+}
+
+:root[data-design="telegram"] .lootbox-case {
+  position: relative;
+  z-index: 2;
+  width: 138px;
+  height: 126px;
+  transform-style: preserve-3d;
+  animation: lootbox-case-hover 3.2s ease-in-out infinite;
+}
+
+:root[data-design="telegram"] .lootbox-case-lid {
+  position: absolute;
+  z-index: 3;
+  top: 17px;
+  left: 7px;
+  width: 124px;
+  height: 35px;
+  border: 1px solid color-mix(in srgb, var(--box-accent) 55%, white);
+  border-radius: 11px 11px 7px 7px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--box-top) 82%, white), var(--box-top));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .28), 0 10px 18px rgba(0, 0, 0, .32);
+  transform: translateZ(12px);
+}
+
+:root[data-design="telegram"] .lootbox-case-body {
+  position: absolute;
+  top: 46px;
+  left: 14px;
+  width: 110px;
+  height: 70px;
+  border: 1px solid color-mix(in srgb, var(--box-accent) 38%, transparent);
+  border-radius: 7px 7px 17px 17px;
+  background: linear-gradient(145deg, var(--box-front), var(--box-side));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .16), 0 18px 24px rgba(0, 0, 0, .38);
+  transform: translateZ(7px);
+}
+
+:root[data-design="telegram"] .lootbox-case-ribbon {
+  position: absolute;
+  top: 0;
+  left: 45px;
+  width: 20px;
+  height: 70px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--box-accent) 72%, white), var(--box-accent));
+  box-shadow: 0 0 13px color-mix(in srgb, var(--box-accent) 45%, transparent);
+}
+
+:root[data-design="telegram"] .lootbox-token-cloud {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  width: 138px;
+  height: 126px;
+  pointer-events: none;
+}
+
+:root[data-design="telegram"] .lootbox-token-logo {
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(255, 255, 255, .26);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, .36);
+}
+
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="1"] .lootbox-token-logo {
+  top: 1px;
+  left: 55px;
+  width: 30px;
+  height: 30px;
+}
+
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="2"] .lootbox-token-logo,
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="3"] .lootbox-token-logo,
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="5"] .lootbox-token-logo {
+  width: 25px;
+  height: 25px;
+}
+
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="2"] .lootbox-token-logo:nth-child(1) { top: 2px; left: 31px; }
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="2"] .lootbox-token-logo:nth-child(2) { top: 2px; right: 31px; }
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="3"] .lootbox-token-logo:nth-child(1) { top: 0; left: 57px; }
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="3"] .lootbox-token-logo:nth-child(2) { top: 9px; left: 24px; }
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="3"] .lootbox-token-logo:nth-child(3) { top: 9px; right: 24px; }
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="5"] .lootbox-token-logo:nth-child(1) { top: 0; left: 57px; }
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="5"] .lootbox-token-logo:nth-child(2) { top: 8px; left: 21px; }
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="5"] .lootbox-token-logo:nth-child(3) { top: 8px; right: 21px; }
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="5"] .lootbox-token-logo:nth-child(4) { top: 28px; left: 40px; }
+:root[data-design="telegram"] .lootbox-token-cloud[data-logo-count="5"] .lootbox-token-logo:nth-child(5) { top: 28px; right: 40px; }
+
+@keyframes lootbox-case-hover {
+  0%, 100% { transform: translateY(2px) rotateX(2deg) rotateY(-4deg); }
+  50% { transform: translateY(-7px) rotateX(-2deg) rotateY(5deg); }
+}
+
+:root[data-design="telegram"] .lootbox-card-copy {
+  gap: 8px;
+  padding-top: 4px;
+}
+
+:root[data-design="telegram"] .lootbox-card-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  color: var(--box-accent);
+  font-size: 12px;
+}
+
+:root[data-design="telegram"] .lootbox-card-range > span {
+  width: 100%;
+  color: #8294a7;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+:root[data-design="telegram"] .lootbox-card-copy h3 {
+  font-size: 24px;
+  letter-spacing: -.045em;
+}
+
+:root[data-design="telegram"] .lootbox-prizes-label {
+  color: #8294a7;
+  font-size: 8px;
+  letter-spacing: .1em;
+}
+
+:root[data-design="telegram"] .lootbox-prize-chip {
+  border-color: rgba(255, 255, 255, .09);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .055);
+  color: #dce5ed;
+  font-size: 10px;
+}
+
+:root[data-design="telegram"] .lootbox-open-button {
+  min-height: 54px;
+  margin-top: 16px;
+  border-color: color-mix(in srgb, var(--box-accent) 45%, white);
+  border-radius: 16px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--box-accent) 72%, #2467df), color-mix(in srgb, var(--box-accent) 58%, #17212b));
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--box-accent) 18%, transparent), inset 0 1px rgba(255, 255, 255, .22);
+}
+
+:root[data-design="telegram"] .lootbox-open-button:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 13px 26px color-mix(in srgb, var(--box-accent) 25%, transparent), inset 0 1px rgba(255, 255, 255, .28);
+}
+
+:root[data-design="telegram"] .lootbox-scroll-hint {
+  color: #718396;
+}
+
+:root[data-design="telegram"] .lootbox-scroll-hint i {
+  color: #63c8f7;
 }
 
 /* White-blue visual system */
@@ -3067,8 +3386,7 @@ body.lootbox-warning-open { overflow: hidden; }
 
 :root[data-design="ice"] .lootbox-hero,
 :root[data-design="ice"] .lootbox-card,
-:root[data-design="ice"] .lootbox-result-dialog,
-:root[data-design="ice"] .lootbox-warning-dialog {
+:root[data-design="ice"] .lootbox-result-dialog {
   border-color: #dde7f3;
   background: #fff;
   box-shadow: 0 12px 32px rgba(61,94,145,.08);
@@ -4860,7 +5178,7 @@ body.lootbox-warning-open { overflow: hidden; }
 }
 
 :root[data-design="telegram"] .app {
-  padding-top: max(68px, calc(24px + max(env(safe-area-inset-top), var(--tg-safe-area-top, 0px))));
+  padding-top: max(132px, calc(72px + max(env(safe-area-inset-top), var(--tg-safe-area-top, 0px))));
 }
 
 :root[data-design="telegram"] .snowfall {
@@ -5252,7 +5570,6 @@ body.lootbox-warning-open { overflow: hidden; }
 }
 
 :root[data-design="telegram"] .tabs {
-  --nav-spread: 0px;
   right: max(10px, env(safe-area-inset-right));
   bottom: calc(9px + max(env(safe-area-inset-bottom), var(--tg-safe-area-bottom, 0px)));
   left: max(10px, env(safe-area-inset-left));
@@ -5302,11 +5619,6 @@ body.lootbox-warning-open { overflow: hidden; }
   will-change: transform;
 }
 
-:root[data-design="telegram"] .tab:nth-child(1) { transform: translateX(calc(var(--nav-spread) * -.75)); }
-:root[data-design="telegram"] .tab:nth-child(2) { transform: translateX(calc(var(--nav-spread) * -.35)); }
-:root[data-design="telegram"] .tab:nth-child(4) { transform: translateX(calc(var(--nav-spread) * .35)); }
-:root[data-design="telegram"] .tab:nth-child(5) { transform: translateX(calc(var(--nav-spread) * .75)); }
-
 :root[data-design="telegram"] .tab.active {
   border-color: rgba(255, 255, 255, .13);
   background:
@@ -5331,11 +5643,6 @@ body.lootbox-warning-open { overflow: hidden; }
   color: #fff;
   transform: translateY(-3px) scale(1.045);
 }
-
-:root[data-design="telegram"] .tabs.is-dragging .tab.is-preview:nth-child(1) { transform: translateX(calc(var(--nav-spread) * -.75)) translateY(-3px) scale(1.045); }
-:root[data-design="telegram"] .tabs.is-dragging .tab.is-preview:nth-child(2) { transform: translateX(calc(var(--nav-spread) * -.35)) translateY(-3px) scale(1.045); }
-:root[data-design="telegram"] .tabs.is-dragging .tab.is-preview:nth-child(4) { transform: translateX(calc(var(--nav-spread) * .35)) translateY(-3px) scale(1.045); }
-:root[data-design="telegram"] .tabs.is-dragging .tab.is-preview:nth-child(5) { transform: translateX(calc(var(--nav-spread) * .75)) translateY(-3px) scale(1.045); }
 
 :root[data-design="telegram"] .tab:active {
   transform: translateY(1px) scale(.96);

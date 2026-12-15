@@ -36,8 +36,6 @@ let balanceSheetPollTimer = null;
 let balanceSheetContext = "profile";
 let lootboxCatalog = [];
 let lootboxCatalogLoaded = false;
-const lootboxWarningKey = "altera-lootbox-warning-acknowledged";
-let lootboxWarningReturnFocus = null;
 let lootboxRevealTimer = null;
 let lootboxResultTrigger = null;
 let lootboxOpening = false;
@@ -99,22 +97,6 @@ $("withdraw-close").addEventListener("click", closeWithdrawModal);
 $("withdraw-modal").querySelector(".withdraw-backdrop").addEventListener("click", closeWithdrawModal);
 $("withdraw-form").addEventListener("submit", submitWithdrawal);
 $("lootbox-balance-refresh").addEventListener("click", () => loadLootboxes(true));
-$("lootbox-warning-accept").addEventListener("click", () => {
-  localStorage.setItem(lootboxWarningKey, "true");
-  dismissLootboxWarning();
-  showView("lootboxes-view");
-});
-$("lootbox-warning-back").addEventListener("click", (event) => {
-  event.preventDefault();
-  event.stopPropagation();
-  dismissLootboxWarning();
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !$("lootbox-warning-modal").hidden) {
-    event.preventDefault();
-    dismissLootboxWarning();
-  }
-});
 $("lootbox-scroll-prev").addEventListener("click", () => scrollLootboxes(-1));
 $("lootbox-scroll-next").addEventListener("click", () => scrollLootboxes(1));
 $("lootbox-track").addEventListener("scroll", updateLootboxScrollPosition, { passive: true });
@@ -406,10 +388,6 @@ document.body.addEventListener("click", (event) => {
   if (retry.dataset.retry === "catalog") loadCatalog();
 });
 function activateTab(tab) {
-  if (tab.dataset.view === "lootboxes-view" && localStorage.getItem(lootboxWarningKey) !== "true") {
-    showLootboxWarning();
-    return;
-  }
   if (tab.dataset.view === "cart-view") {
     openCartSheet();
     return;
@@ -482,20 +460,6 @@ function finishTabDrag(event, cancelled = false) {
 tabsBar?.addEventListener("pointerup", (event) => finishTabDrag(event));
 tabsBar?.addEventListener("pointercancel", (event) => finishTabDrag(event, true));
 
-let lastScrollY = window.scrollY;
-let navSpreadResetTimer = null;
-window.addEventListener("scroll", () => {
-  const currentScrollY = window.scrollY;
-  const delta = currentScrollY - lastScrollY;
-  lastScrollY = currentScrollY;
-  if (Math.abs(delta) < 2) return;
-  const spread = Math.min(9, Math.max(0, Math.abs(delta) * .7));
-  tabsBar?.style.setProperty("--nav-spread", `${spread}px`);
-  window.clearTimeout(navSpreadResetTimer);
-  navSpreadResetTimer = window.setTimeout(() => {
-    tabsBar?.style.setProperty("--nav-spread", "0px");
-  }, 160);
-}, { passive: true });
 document.body.addEventListener("click", (event) => {
   const button = event.target.closest("[data-lootbox-open]");
   if (button) openLootbox(button);
@@ -766,21 +730,27 @@ function renderLootboxes(boxes) {
     ).join("");
     const minPrize = prizes.length ? Math.min(...prizes) : 0;
     const maxPrize = prizes.length ? Math.max(...prizes) : 0;
+    const tiers = ["Начинающий лудик", "Познающий лудик", "Опытный лудик", "Сумасшедший лудик"];
+    const tier = tiers[index] || `Уровень ${index + 1}`;
     return `<article class="lootbox-card" role="listitem" data-lootbox-card="${index}">
-      <div class="lootbox-card-top"><span>${String(index + 1).padStart(2, "0")} / ${String(boxes.length).padStart(2, "0")}</span></div>
+      <div class="lootbox-card-top"><span class="lootbox-tier">${tier}</span></div>
       <div class="lootbox-card-art" aria-hidden="true">
         <span class="lootbox-art-glow"></span>
-        <div class="lootbox-token-cloud" data-logo-count="${logoCount}">${tokenLogos}</div>
+        <div class="lootbox-case" data-logo-count="${logoCount}">
+          <span class="lootbox-case-lid"></span>
+          <span class="lootbox-case-body"><span class="lootbox-case-ribbon"></span></span>
+          <div class="lootbox-token-cloud">${tokenLogos}</div>
+        </div>
         <span class="lootbox-art-spark lootbox-art-spark-one"></span><span class="lootbox-art-spark lootbox-art-spark-two"></span>
       </div>
       <div class="lootbox-card-copy">
-        <span class="lootbox-card-range">${lootboxMoney(minPrize)} — ${lootboxMoney(maxPrize)} <img src="./assets/tether-usdt-icon.png" alt="USDT"></span>
+        <span class="lootbox-card-range"><span>Диапазон приза</span>${lootboxMoney(minPrize)} — ${lootboxMoney(maxPrize)} <img src="./assets/tether-usdt-icon.png" alt="USDT"></span>
         <h3>${escapeHtml(String(box.name || "Секретный бокс"))}</h3>
-        <div class="lootbox-prizes-label">ПРИЗЫ · <img src="./assets/tether-usdt-icon.png" alt="USDT"></div>
+        <div class="lootbox-prizes-label">Возможные призы</div>
         <div class="lootbox-prize-list">${prizeChips}</div>
       </div>
       <button class="lootbox-open-button" type="button" data-lootbox-open="${escapeHtml(String(box.id))}">
-        <span class="lootbox-open-label">Открыть</span>
+        <span class="lootbox-open-label">Открыть бокс</span>
         <strong>${lootboxMoney(box.price)} <img src="./assets/tether-usdt-icon.png" alt="USDT"></strong>
       </button>
     </article>`;
@@ -1018,29 +988,9 @@ async function loadMarketplace() {
   }
 }
 
-function showLootboxWarning() {
-  const modal = $("lootbox-warning-modal");
-  if (!modal.hidden) return;
-  lootboxWarningReturnFocus = document.activeElement;
-  modal.hidden = false;
-  document.body.classList.add("lootbox-warning-open");
-  $("lootbox-warning-accept").focus();
-}
-
-function dismissLootboxWarning() {
-  $("lootbox-warning-modal").hidden = true;
-  document.body.classList.remove("lootbox-warning-open");
-  if (lootboxWarningReturnFocus?.isConnected) lootboxWarningReturnFocus.focus();
-  lootboxWarningReturnFocus = null;
-}
-
 function showView(viewId) {
   const activeView = document.getElementById(viewId);
   if (!activeView?.classList.contains("view")) return;
-  if (viewId === "lootboxes-view" && localStorage.getItem(lootboxWarningKey) !== "true") {
-    showLootboxWarning();
-    return;
-  }
   if (viewId !== "product-view") {
     currentProductId = null;
     localStorage.removeItem("altera-active-product");
