@@ -5584,6 +5584,11 @@ body.lootbox-result-open { overflow: hidden; }
   font-weight: 550;
 }
 
+:root[data-design="telegram"] .profile-username .profile-account-id {
+  color: #7f91a4;
+  font-variant-numeric: tabular-nums;
+}
+
 :root[data-design="telegram"] #profile-card .stats {
   margin-top: 24px;
 }
