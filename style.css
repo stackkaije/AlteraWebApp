@@ -5695,7 +5695,7 @@ body.lootbox-result-open { overflow: hidden; }
 }
 
 :root[data-design="telegram"] .cart-bar {
-  bottom: calc(94px + max(env(safe-area-inset-bottom), var(--tg-safe-area-bottom, 0px)));
+  bottom: calc(112px + max(env(safe-area-inset-bottom), var(--tg-safe-area-bottom, 0px)));
   border-color: rgba(255, 255, 255, .12);
   border-radius: 16px;
   background: linear-gradient(180deg, rgba(45, 57, 71, .96), rgba(24, 33, 45, .96));
