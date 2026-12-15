@@ -45,6 +45,7 @@ let pullRefreshActive = false;
 
 tg?.ready();
 tg?.expand();
+tg?.disableVerticalSwipes?.();
 tg?.setHeaderColor?.("#17212B");
 tg?.setBackgroundColor?.("#17212B");
 function syncTelegramSafeAreas() {
