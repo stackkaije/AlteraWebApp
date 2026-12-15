@@ -43,9 +43,15 @@ let pullRefreshStartY = 0;
 let pullRefreshDistance = 0;
 let pullRefreshActive = false;
 
+function disableTelegramVerticalSwipes() {
+  tg?.disableVerticalSwipes?.();
+  tg?.setSwipeBehavior?.({ allow_vertical_swipe: false });
+}
+disableTelegramVerticalSwipes();
 tg?.ready();
 tg?.expand();
-tg?.disableVerticalSwipes?.();
+disableTelegramVerticalSwipes();
+tg?.onEvent?.("viewportChanged", disableTelegramVerticalSwipes);
 tg?.setHeaderColor?.("#17212B");
 tg?.setBackgroundColor?.("#17212B");
 function syncTelegramSafeAreas() {
@@ -83,11 +89,12 @@ function initPullToRefresh() {
     if (!pullRefreshActive) return;
     const distance = Math.max(0, event.touches[0].clientY - pullRefreshStartY);
     if (!distance) return;
+    event.preventDefault();
     pullRefreshDistance = Math.min(maxDistance, distance * .55);
     indicator.classList.add("is-visible");
     indicator.style.setProperty("--pull-distance", `${pullRefreshDistance}px`);
     indicator.classList.toggle("is-ready", pullRefreshDistance >= 66);
-  }, { passive: true });
+  }, { passive: false });
 
   document.addEventListener("touchend", async () => {
     if (!pullRefreshActive) return;
@@ -108,6 +115,13 @@ function initPullToRefresh() {
     else await loadCatalog();
     indicator.querySelector(".pull-refresh-label").textContent = "Обновлено";
     setTimeout(() => indicator.classList.remove("is-visible", "is-loading"), 520);
+  }, { passive: true });
+
+  document.addEventListener("touchcancel", () => {
+    pullRefreshActive = false;
+    pullRefreshDistance = 0;
+    indicator.style.setProperty("--pull-distance", "0px");
+    indicator.classList.remove("is-visible", "is-ready", "is-loading");
   }, { passive: true });
 }
 
