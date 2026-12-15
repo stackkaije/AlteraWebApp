@@ -10,6 +10,10 @@
 </head>
 <body>
   <div class="snowfall" aria-hidden="true"></div>
+  <div id="pull-refresh" class="pull-refresh" aria-hidden="true">
+    <span class="pull-refresh-icon">↓</span>
+    <span class="pull-refresh-label">Потяните для обновления</span>
+  </div>
   <main class="app">
     <section id="account-gate" class="account-gate" hidden aria-modal="true" role="dialog" aria-labelledby="account-gate-title">
       <div class="account-gate-card">
@@ -310,7 +314,7 @@
       <div class="section-heading"><div><h2>Корзина</h2></div></div>
       <section id="cart-list" class="cart-list"></section>
       <button id="cart-clear" class="text-button cart-clear" type="button" hidden>Очистить корзину</button>
-      <div id="cart-empty" class="empty-state"><span class="empty-illustration" aria-hidden="true">🛒</span><strong>Корзина пока пуста</strong><span>Добавьте товары, чтобы оформить заказ.</span><button class="secondary-button" data-view="catalog-view" type="button">Перейти в каталог</button></div>
+      <div id="cart-empty" class="empty-state"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M10 14h8l7 28h23l6-19H21"/><circle cx="30" cy="51" r="4"/><circle cx="48" cy="51" r="4"/><path d="M29 20h16M37 12v16"/></svg></span><strong>Корзина пока пуста</strong><span>Добавьте товары, чтобы оформить заказ.</span><button class="secondary-button" data-view="catalog-view" type="button">Перейти в каталог</button></div>
       <div id="cart-summary" class="cart-summary" hidden>
         <div class="cart-progress" aria-live="polite"><div class="cart-progress-heading"><span id="cart-progress-label">До бонуса</span><strong id="cart-progress-value"></strong></div><div class="progress-track"><span id="cart-progress-fill"></span></div></div>
         <div class="cart-savings-row"><span>Ваша выгода</span><strong id="cart-savings">0.00 <img class="tether-price-icon cart-tether-icon" src="./assets/tether-usdt-icon.png" alt="" aria-label="Tether"></strong></div>
@@ -325,7 +329,12 @@
       <button class="lootbox-result-close" type="button" data-lootbox-close aria-label="Закрыть">×</button>
       <span class="lootbox-result-kicker">ALTERA · DROP OPENED</span>
       <div id="lootbox-result-art" class="lootbox-result-art" aria-hidden="true">
-        <svg viewBox="0 0 120 120"><path d="m20 43 40-22 40 22-40 22-40-22Z"/><path d="M20 43v40l40 22V65L20 43Zm80 0v40l-40 22V65l40-22Z"/><path d="M47 29 87 51M60 22v85M20 43l40 22 40-22"/></svg>
+        <span class="lootbox-reveal-glow"></span>
+        <span class="lootbox-reveal-case">
+          <span class="lootbox-reveal-lid"></span>
+          <span class="lootbox-reveal-body"></span>
+          <span class="lootbox-reveal-ribbon"></span>
+        </span>
         <span id="lootbox-result-prize">?</span>
       </div>
       <h2 id="lootbox-result-title">Открываем бокс</h2>
@@ -439,7 +448,7 @@
       </div>
       <div id="cart-sheet-list" class="cart-sheet-list"></div>
       <div id="cart-sheet-empty" class="empty-state cart-sheet-empty" hidden>
-        <span class="empty-illustration" aria-hidden="true">🛒</span>
+        <span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M10 14h8l7 28h23l6-19H21"/><circle cx="30" cy="51" r="4"/><circle cx="48" cy="51" r="4"/><path d="M29 20h16M37 12v16"/></svg></span>
         <strong>Корзина пока пуста</strong>
         <span>Добавьте товары, чтобы оформить заказ.</span>
       </div>

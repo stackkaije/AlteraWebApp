@@ -39,6 +39,9 @@ let lootboxCatalogLoaded = false;
 let lootboxRevealTimer = null;
 let lootboxResultTrigger = null;
 let lootboxOpening = false;
+let pullRefreshStartY = 0;
+let pullRefreshDistance = 0;
+let pullRefreshActive = false;
 
 tg?.ready();
 tg?.expand();
@@ -63,6 +66,51 @@ syncTelegramSafeAreas();
 tg?.onEvent?.("safeAreaChanged", syncTelegramSafeAreas);
 tg?.onEvent?.("contentSafeAreaChanged", syncTelegramSafeAreas);
 tg?.onEvent?.("fullscreenChanged", syncTelegramSafeAreas);
+
+function initPullToRefresh() {
+  const indicator = $("pull-refresh");
+  const maxDistance = 88;
+
+  document.addEventListener("touchstart", (event) => {
+    const activeView = document.querySelector(".view.active-view");
+    if (!activeView || !["catalog-view", "profile-view"].includes(activeView.id) || window.scrollY > 2) return;
+    pullRefreshStartY = event.touches[0].clientY;
+    pullRefreshActive = true;
+  }, { passive: true });
+
+  document.addEventListener("touchmove", (event) => {
+    if (!pullRefreshActive) return;
+    const distance = Math.max(0, event.touches[0].clientY - pullRefreshStartY);
+    if (!distance) return;
+    pullRefreshDistance = Math.min(maxDistance, distance * .55);
+    indicator.classList.add("is-visible");
+    indicator.style.setProperty("--pull-distance", `${pullRefreshDistance}px`);
+    indicator.classList.toggle("is-ready", pullRefreshDistance >= 66);
+  }, { passive: true });
+
+  document.addEventListener("touchend", async () => {
+    if (!pullRefreshActive) return;
+    pullRefreshActive = false;
+    const ready = pullRefreshDistance >= 66;
+    pullRefreshDistance = 0;
+    indicator.style.setProperty("--pull-distance", "0px");
+    indicator.classList.remove("is-ready");
+    if (!ready) {
+      indicator.classList.remove("is-visible");
+      return;
+    }
+    indicator.classList.add("is-loading");
+    indicator.querySelector(".pull-refresh-label").textContent = "Обновляем...";
+    haptic("light");
+    const activeView = document.querySelector(".view.active-view");
+    if (activeView?.id === "profile-view") await loadProfile();
+    else await loadCatalog();
+    indicator.querySelector(".pull-refresh-label").textContent = "Обновлено";
+    setTimeout(() => indicator.classList.remove("is-visible", "is-loading"), 520);
+  }, { passive: true });
+}
+
+initPullToRefresh();
 
 if (lootboxDemoMode) {
   $("lootbox-demo-notice").hidden = false;
@@ -882,6 +930,7 @@ function showLootboxResult(opening, balance, trigger) {
   $("lootbox-result-prize").textContent = "✦";
   art.classList.remove("is-revealed");
   art.classList.add("is-revealing");
+  art.dataset.rarity = Number(opening.prize) >= 100 ? "legendary" : Number(opening.prize) >= 25 ? "epic" : "common";
   doneButton.disabled = true;
   lootboxResultTrigger = trigger;
   modal.hidden = false;
@@ -899,9 +948,33 @@ function showLootboxResult(opening, balance, trigger) {
       : `${opening.box_name} · цена ${lootboxMoney(opening.cost)} USDT · приз ${lootboxMoney(opening.prize)} USDT · баланс ${Number(balance).toFixed(2)} USDT`;
     art.classList.remove("is-revealing");
     art.classList.add("is-revealed");
+    launchLootboxConfetti(art);
     doneButton.disabled = false;
     doneButton.focus();
   }, 1250);
+}
+
+function launchLootboxConfetti(art) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const colors = ["#63c8f7", "#ffffff", "#f1c76f", "#b795ff", "#ff8aa2"];
+  const layer = document.createElement("div");
+  layer.className = "lootbox-confetti";
+  layer.setAttribute("aria-hidden", "true");
+  const rect = art.getBoundingClientRect();
+  for (let index = 0; index < 42; index += 1) {
+    const piece = document.createElement("span");
+    const angle = (Math.PI * 2 * index) / 42 + Math.random() * .28;
+    const distance = 62 + Math.random() * 105;
+    piece.style.setProperty("--confetti-x", `${Math.cos(angle) * distance}px`);
+    piece.style.setProperty("--confetti-y", `${Math.sin(angle) * distance + 48}px`);
+    piece.style.setProperty("--confetti-delay", `${Math.random() * .16}s`);
+    piece.style.setProperty("--confetti-color", colors[index % colors.length]);
+    piece.style.left = `${rect.width / 2}px`;
+    piece.style.top = `${rect.height / 2}px`;
+    layer.appendChild(piece);
+  }
+  art.appendChild(layer);
+  setTimeout(() => layer.remove(), 1500);
 }
 
 function closeLootboxResult() {
@@ -932,7 +1005,7 @@ async function loadMarketplace() {
           </button>
         </div>
         <small class="p2p-fee-note">Включая комиссию покупателя 3% · деньги удерживаются до подтверждения</small>
-      </article>`).join("") : `<div class="empty-state p2p-empty-state"><strong>Пока нет объявлений</strong><span>Можно создать первое — нажмите «＋ Объявление».</span></div>`;
+      </article>`).join("") : `<div class="empty-state p2p-empty-state"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M14 20h36v29H14zM22 20v-6h20v6M24 31h16M32 26v10"/></svg></span><strong>Пока нет объявлений</strong><span>Можно создать первое — нажмите «＋ Объявление».</span></div>`;
     $("p2p-listings-status").textContent = `Баланс: ${money(data.balance)} · комиссия покупателя ${Number(data.fee_percent)}%`;
     $("p2p-own-listings").innerHTML = data.own_listings.length ? data.own_listings.map((listing) => `
       <article class="p2p-own-card">
@@ -1134,7 +1207,7 @@ function renderCatalog() {
   <div class="group-items">${items.map(cardTemplate).join("")}</div>
     </section>
   `).join("");
-  catalogNode.innerHTML = visible.length ? categoryView : `<div class="empty-state catalog-empty"><span class="empty-illustration" aria-hidden="true">⌕</span><strong>Ничего не нашли</strong><span>Попробуйте изменить запрос или сбросить фильтры.</span><button class="secondary-button" data-reset-filters type="button">Сбросить фильтры</button></div>`;
+  catalogNode.innerHTML = visible.length ? categoryView : `<div class="empty-state catalog-empty"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="28" cy="28" r="17"/><path d="m41 41 13 13M21 28h14M28 21v14"/></svg></span><strong>Ничего не нашли</strong><span>Попробуйте изменить запрос или сбросить фильтры.</span><button class="secondary-button" data-reset-filters type="button">Сбросить фильтры</button></div>`;
   statusNode.hidden = true;
 }
 
@@ -2052,8 +2125,8 @@ function baseCartTotal() {
 async function loadProfile() {
   const initData = lootboxDemoMode ? "demo" : await waitForTelegramInitData();
   if (!initData) {
-    $("profile-card").innerHTML = `<div class="empty-state">Telegram не передал данные авторизации Mini App. Закройте приложение и откройте его заново кнопкой бота.</div>`;
-    $("referral-card").innerHTML = `<div class="empty-state">Нет данных авторизации Telegram.</div>`;
+    $("profile-card").innerHTML = `<div class="empty-state"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="23" r="12"/><path d="M12 55c2-13 10-20 20-20s18 7 20 20M50 14l7 7M57 14l-7 7"/></svg></span><strong>Не удалось открыть профиль</strong><span>Telegram не передал данные авторизации. Откройте Mini App заново кнопкой бота.</span></div>`;
+    $("referral-card").innerHTML = `<div class="empty-state"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M22 32h20M32 22v20"/></svg></span><strong>Реферальная программа недоступна</strong><span>Нет данных авторизации Telegram.</span></div>`;
     return;
   }
   try {
@@ -2112,8 +2185,8 @@ async function loadProfile() {
     const message = error.authError
       ? authMessages[error.authError] || "Сервер не смог подтвердить авторизацию Telegram."
       : error.message;
-    $("profile-card").innerHTML = `<div class="empty-state">${escapeHtml(message)}</div>`;
-    $("referral-card").innerHTML = `<div class="empty-state">${escapeHtml(message)}</div>`;
+    $("profile-card").innerHTML = `<div class="empty-state"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M32 20v18M32 47h.01"/></svg></span><strong>Не удалось загрузить профиль</strong><span>${escapeHtml(message)}</span></div>`;
+    $("referral-card").innerHTML = `<div class="empty-state"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M32 20v18M32 47h.01"/></svg></span><strong>Данные недоступны</strong><span>${escapeHtml(message)}</span></div>`;
   }
 }
 
@@ -2472,7 +2545,7 @@ async function loadWithdrawals() {
         ? `<span>Причина: ${escapeHtml(entry.admin_note)}</span>`
         : "";
       return `<article class="history-item"><div><strong>Заявка на вывод #${Number(entry.id)}</strong><span>${provider}</span>${wallet}<span class="history-meta">${Number(entry.amount || 0).toFixed(2)} USDT · ${status === "pending" ? (entry.balance_reserved ? "сумма зарезервирована" : "ожидает обработки") : "создана " + escapeHtml(formatDate(entry.created_at))}</span>${note}</div><div class="history-actions"><time>${escapeHtml(formatDate(entry.created_at))}</time><span class="order-status status-${escapeHtml(status)}">${withdrawalStatusLabel(status, entry.balance_reserved)}</span>${status === "pending" ? `<div class="history-buttons"><button class="text-button" type="button" data-withdraw-cancel="${Number(entry.id)}">Отменить заявку</button></div>` : ""}</div></article>`;
-    }).join("") : `<div class="empty-state"><strong>Заявок на вывод пока нет</strong><span>Созданные заявки и их статусы появятся здесь.</span></div>`;
+    }).join("") : `<div class="empty-state"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="13" y="17" width="38" height="34" rx="8"/><path d="M22 17v-5h20v5M24 34h16M32 26v16"/></svg></span><strong>Заявок на вывод пока нет</strong><span>Созданные заявки и их статусы появятся здесь.</span></div>`;
     $("withdrawals-status").textContent = withdrawals.length ? `${withdrawals.length} заявок` : "";
   } catch (error) {
     $("withdrawals-status").innerHTML = `${escapeHtml(error.message)} <button class="text-button inline-retry" type="button" data-retry="withdrawals">Повторить</button>`;
@@ -2511,7 +2584,7 @@ function withdrawalStatusLabel(status, balanceReserved) {
 async function loadFavorites() {
   if (!await waitForTelegramInitData()) {
     $("favorites-status").hidden = true;
-    $("favorites-list").innerHTML = `<div class="empty-state favorites-empty"><span class="empty-illustration" aria-hidden="true">★</span><strong>В избранном пока пусто</strong><span>Нажмите звёздочку на товаре, который хотите сохранить.</span><button class=\"secondary-button\" data-view=\"catalog-view\" type=\"button\">Перейти в каталог</button></div>`;
+    $("favorites-list").innerHTML = `<div class="empty-state favorites-empty"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="m32 9 7 14 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2 7-14Z"/></svg></span><strong>В избранном пока пусто</strong><span>Нажмите звёздочку на товаре, который хотите сохранить.</span><button class="secondary-button" data-view="catalog-view" type="button">Перейти в каталог</button></div>`;
     return;
   }
   $("favorites-status").hidden = true;
@@ -2533,7 +2606,7 @@ async function loadFavorites() {
           <button type="button" class="notification-toggle ${item.notify_price ? "active" : ""}" data-favorite-notify="price" data-id="${item.id}" aria-pressed="${item.notify_price ? "true" : "false"}">Цена ${item.notify_price ? "включена" : "выключена"}</button>
           <button type="button" class="notification-toggle ${item.notify_stock ? "active" : ""}" data-favorite-notify="stock" data-id="${item.id}" aria-pressed="${item.notify_stock ? "true" : "false"}">Наличие ${item.notify_stock ? "включено" : "выключено"}</button>
         </div>`).join("")}</div>`
-      : `<div class="empty-state favorites-empty"><span class="empty-illustration" aria-hidden="true">★</span><strong>В избранном пока пусто</strong><span>Нажмите звёздочку на товаре, который хотите сохранить.</span><button class="secondary-button" data-view="catalog-view" type="button">Перейти в каталог</button></div>`;
+      : `<div class="empty-state favorites-empty"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="m32 9 7 14 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2 7-14Z"/></svg></span><strong>В избранном пока пусто</strong><span>Нажмите звёздочку на товаре, который хотите сохранить.</span><button class="secondary-button" data-view="catalog-view" type="button">Перейти в каталог</button></div>`;
     $("favorites-status").hidden = true;
   } catch (error) { $("favorites-status").hidden = false; $("favorites-status").innerHTML = `${escapeHtml(error.message)} <button class="text-button inline-retry" type="button" data-retry="favorites">Повторить</button>`; }
 }
