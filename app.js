@@ -34,6 +34,7 @@ let toastRemovalTimeout = null;
 let balanceSheetAmount = 0;
 let balanceSheetPollTimer = null;
 let balanceSheetContext = "profile";
+let currentReferrals = {};
 let lootboxCatalog = [];
 let lootboxCatalogLoaded = false;
 let lootboxRevealTimer = null;
@@ -152,12 +153,87 @@ window.addEventListener("resize", syncFixedPanelsWithKeyboard);
 document.addEventListener("focusin", syncFixedPanelsWithKeyboard);
 document.addEventListener("focusout", () => requestAnimationFrame(syncFixedPanelsWithKeyboard));
 syncFixedPanelsWithKeyboard();
+function initBottomSheetDragToClose() {
+  document.querySelectorAll(".balance-sheet-modal").forEach((modal) => {
+    const sheet = modal.querySelector(".balance-sheet");
+    if (!sheet) return;
+
+    let startY = 0;
+    let dragY = 0;
+    let startedAt = 0;
+    let dragging = false;
+
+    const resetSheet = () => {
+      sheet.classList.remove("is-sheet-dragging");
+      sheet.classList.add("is-sheet-resetting");
+      sheet.style.transform = "";
+      setTimeout(() => sheet.classList.remove("is-sheet-resetting"), 220);
+    };
+
+    sheet.addEventListener("pointerdown", (event) => {
+      if (event.target.closest("button, input, select, textarea, [data-copy]")) return;
+      if (!event.target.closest(".balance-sheet-grabber, .balance-sheet-header")) return;
+      if (modal.hidden) return;
+
+      dragging = true;
+      startY = event.clientY;
+      dragY = 0;
+      startedAt = performance.now();
+      sheet.classList.remove("is-sheet-resetting");
+      sheet.classList.add("is-sheet-dragging");
+      sheet.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+    });
+
+    sheet.addEventListener("pointermove", (event) => {
+      if (!dragging) return;
+      dragY = Math.max(0, event.clientY - startY);
+      sheet.style.transform = `translateY(${dragY}px)`;
+
+      const backdrop = modal.querySelector(".balance-sheet-backdrop");
+      if (backdrop) backdrop.style.opacity = String(Math.max(.25, 1 - dragY / 360));
+    });
+
+    const finishDrag = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      sheet.releasePointerCapture?.(event.pointerId);
+
+      const elapsed = Math.max(1, performance.now() - startedAt);
+      const velocity = dragY / elapsed;
+      if (dragY >= 110 || velocity >= .65) {
+        sheet.classList.remove("is-sheet-dragging");
+        sheet.style.transition = "transform .22s ease-in";
+        sheet.style.transform = "translateY(110%)";
+        setTimeout(() => {
+          sheet.style.transition = "";
+          sheet.style.transform = "";
+          modal.hidden = true;
+          document.body.classList.remove("balance-sheet-open");
+          const backdrop = modal.querySelector(".balance-sheet-backdrop");
+          if (backdrop) backdrop.style.opacity = "";
+        }, 220);
+      } else {
+        resetSheet();
+        const backdrop = modal.querySelector(".balance-sheet-backdrop");
+        if (backdrop) backdrop.style.opacity = "";
+      }
+    };
+
+    sheet.addEventListener("pointerup", finishDrag);
+    sheet.addEventListener("pointercancel", finishDrag);
+  });
+}
+initBottomSheetDragToClose();
 $("checkout-close").addEventListener("click", closeCheckout);
 $("balance-sheet-close").addEventListener("click", closeBalanceSheet);
 $("balance-sheet-modal").querySelector(".balance-sheet-backdrop").addEventListener("click", closeBalanceSheet);
 $("withdraw-open").addEventListener("click", openWithdrawModal);
 $("withdraw-close").addEventListener("click", closeWithdrawModal);
 $("withdraw-modal").querySelector(".withdraw-backdrop").addEventListener("click", closeWithdrawModal);
+$("support-open").addEventListener("click", openSupportSheet);
+$("support-sheet-close").addEventListener("click", closeSupportSheet);
+$("support-sheet-modal").querySelector(".support-sheet-backdrop").addEventListener("click", closeSupportSheet);
 $("withdraw-form").addEventListener("submit", submitWithdrawal);
 $("lootbox-balance-refresh").addEventListener("click", () => loadLootboxes(true));
 $("lootbox-scroll-prev").addEventListener("click", () => scrollLootboxes(-1));
@@ -190,6 +266,20 @@ $("balance-sheet-presets").addEventListener("click", (event) => {
 });
 $("balance-sheet-modal").querySelectorAll("[data-balance-provider]").forEach((button) => {
   button.addEventListener("click", () => startBalanceSheetDeposit(button.dataset.balanceProvider));
+});
+$("referral-sheet-close").addEventListener("click", closeReferralSheet);
+$("referral-sheet-modal").querySelector(".referral-sheet-backdrop").addEventListener("click", closeReferralSheet);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("referral-sheet-modal").hidden) {
+    event.preventDefault();
+    closeReferralSheet();
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("support-sheet-modal").hidden) {
+    event.preventDefault();
+    closeSupportSheet();
+  }
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !$("balance-sheet-modal").hidden) {
@@ -426,6 +516,14 @@ document.querySelectorAll(".provider-option").forEach((button) => button.addEven
 }));
 $("deposit-submit").addEventListener("click", startDeposit);
 document.body.addEventListener("click", async (event) => {
+  const supportContact = event.target.closest("[data-support-url]");
+  if (supportContact) {
+    openPaymentLink(supportContact.dataset.supportUrl);
+  }
+  const referralButton = event.target.closest("[data-referral-open]");
+  if (referralButton) {
+    openReferralSheet();
+  }
   const rippleTarget = event.target.closest("button:not([disabled]), .card");
   if (rippleTarget && !rippleTarget.classList.contains("tab") && !rippleTarget.classList.contains("settings-button")) {
     const ripple = document.createElement("span");
@@ -1296,8 +1394,7 @@ function cardTemplate(item) {
         <span class="product-art-orbit"></span>
       </div>
       <div class="product-card-copy">
-        <div class="card-top"><span class="pill">${escapeHtml(groupTitle(item.group || "other"))}</span><button class="favorite-button ${item.favorite ? "is-favorite" : ""}" data-favorite-id="${item.id}" aria-label="${item.favorite ? "Удалить из избранного" : "Добавить в избранное"}" aria-pressed="${Boolean(item.favorite)}">${favoriteIcon(item.favorite)}</button></div>
-        ${restockDate ? `<span class="product-restock-pill">${escapeHtml(restockDate)}</span>` : ""}
+        <div class="card-top"><div class="card-category-meta"><span class="pill">${escapeHtml(groupTitle(item.group || "other"))}</span>${restockDate ? `<span class="product-restock-pill">${escapeHtml(restockDate)}</span>` : ""}</div><button class="favorite-button ${item.favorite ? "is-favorite" : ""}" data-favorite-id="${item.id}" aria-label="${item.favorite ? "Удалить из избранного" : "Добавить в избранное"}" aria-pressed="${Boolean(item.favorite)}">${favoriteIcon(item.favorite)}</button></div>
         ${badges ? `<div class="badges">${badges}</div>` : ""}
         <h2>${escapeHtml(item.name)}</h2>
         <p class="description">${escapeHtml(item.description || "Моментальная выдача после оплаты")}</p>
@@ -1582,6 +1679,36 @@ function closeBalanceSheet() {
   balanceSheetContext = "profile";
 }
 
+function openReferralSheet() {
+  $("referral-sheet-count").textContent = String(Number(currentReferrals.count || 0));
+  $("referral-sheet-earnings").textContent = Number(currentReferrals.earnings || 0).toFixed(2);
+  const referralLink = String(currentReferrals.link || "").trim();
+  $("referral-sheet-link").textContent = referralLink || "Ссылка недоступна";
+  $("referral-sheet-copy").dataset.copy = referralLink;
+  $("referral-sheet-copy").disabled = !referralLink;
+  $("referral-sheet-modal").hidden = false;
+  document.body.classList.add("balance-sheet-open");
+  haptic("light");
+  requestAnimationFrame(() => $("referral-sheet-close").focus());
+}
+
+function closeReferralSheet() {
+  $("referral-sheet-modal").hidden = true;
+  document.body.classList.remove("balance-sheet-open");
+}
+
+function openSupportSheet() {
+  $("support-sheet-modal").hidden = false;
+  document.body.classList.add("balance-sheet-open");
+  haptic("light");
+  requestAnimationFrame(() => $("support-sheet-close").focus());
+}
+
+function closeSupportSheet() {
+  $("support-sheet-modal").hidden = true;
+  document.body.classList.remove("balance-sheet-open");
+}
+
 function openCartSheet() {
   renderCartSheet();
   $("cart-sheet-modal").hidden = false;
@@ -1640,7 +1767,7 @@ function setBalanceSheetAmount(amount) {
 
 async function startBalanceSheetDeposit(provider) {
   if (provider === "stars") {
-    $("balance-sheet-status").textContent = "Оплата Telegram Stars временно отключена.";
+    $("balance-sheet-status").textContent = "Оплаты через Telegram Stars отключены для всех.";
     return;
   }
   if (!await waitForTelegramInitData()) {
@@ -1763,7 +1890,7 @@ async function applyPromo(input, output) {
 
 function submitPurchase(payment) {
   if (payment === "stars") {
-    $("checkout-promo-status").textContent = "Оплата Telegram Stars временно отключена.";
+    $("checkout-promo-status").textContent = "Оплаты через Telegram Stars отключены для всех.";
     return;
   }
   if (!tg) { setStatus("Откройте Web App внутри Telegram для покупки."); return; }
@@ -2141,7 +2268,7 @@ async function loadProfile() {
   const initData = lootboxDemoMode ? "demo" : await waitForTelegramInitData();
   if (!initData) {
     $("profile-card").innerHTML = `<div class="empty-state"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="23" r="12"/><path d="M12 55c2-13 10-20 20-20s18 7 20 20M50 14l7 7M57 14l-7 7"/></svg></span><strong>Не удалось открыть профиль</strong><span>Telegram не передал данные авторизации. Откройте Mini App заново кнопкой бота.</span></div>`;
-    $("referral-card").innerHTML = `<div class="empty-state"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M22 32h20M32 22v20"/></svg></span><strong>Реферальная программа недоступна</strong><span>Нет данных авторизации Telegram.</span></div>`;
+    $("referral-card").hidden = true;
     return;
   }
   try {
@@ -2177,13 +2304,12 @@ async function loadProfile() {
       ? `<img src="${escapeHtml(photoUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${avatarFallback}</span>`
       : avatarFallback;
     const adminBadge = data.is_admin ? `<span class="admin-badge">Admin</span>` : "";
-    $("profile-card").innerHTML = `<div class="profile-main"><div class="profile-avatar">${avatar}</div><div class="profile-identity"><h3>${escapeHtml([user.first_name, user.last_name].filter(Boolean).join(" ") || "Пользователь")}</h3><div class="profile-username"><span>${user.username ? "@" + escapeHtml(user.username) : "Без username"}</span><span class="profile-account-id">· ID ${escapeHtml(String(user.id || "—"))}</span>${adminBadge}</div></div></div>
-      <div class="stats"><div><strong>${Number(data.balance).toFixed(2)}</strong><span>Доступно USDT</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 10h17M12 9v7m-2-5h3a1.5 1.5 0 0 1 0 3h-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><strong>${data.purchases || 0}</strong><span>товаров куплено</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h16l-1.2 11H5.2L4 8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 9V6.5a3.5 3.5 0 0 1 7 0V9M9 13h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div><div><strong>${data.referrals?.count || 0}</strong><span>рефералов</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19v-1.5A4.5 4.5 0 0 1 8 13h2a4.5 4.5 0 0 1 4.5 4.5V19h-11ZM16 5.5a3 3 0 0 1 0 5.8M17 13.2a4.5 4.5 0 0 1 3.5 4.3V19h-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><p class="profile-date">Регистрация: ${formatDate(data.created_at)}</p>`;
+    $("profile-card").innerHTML = `<div class="profile-main"><div class="profile-avatar"><span class="profile-avatar-snow" aria-hidden="true"></span>${avatar}</div><div class="profile-identity"><h3>${escapeHtml([user.first_name, user.last_name].filter(Boolean).join(" ") || "Пользователь")}</h3><div class="profile-username"><span>${user.username ? "@" + escapeHtml(user.username) : "Без username"}</span><span class="profile-account-id">· ID ${escapeHtml(String(user.id || "—"))}</span>${adminBadge}</div></div></div>
+      <div class="stats"><div><strong>${Number(data.balance).toFixed(2)}</strong><span>баланс</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 10h17M16.5 13.5h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="16.5" cy="13.5" r=".7" fill="currentColor"/></svg></div><button type="button" class="referral-stat-button purchase-stat-button" data-view="history-view" data-history-tab="purchases" aria-label="Открыть историю покупок"><strong>${data.purchases || 0}</strong><span>товаров куплено</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h16l-1.2 11H5.2L4 8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 9V6.5a3.5 3.5 0 0 1 7 0V9M9 13h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span class="referral-stat-arrow" aria-hidden="true">›</span></button><button type="button" class="referral-stat-button" data-referral-open aria-label="Открыть реферальную программу"><strong>${data.referrals?.count || 0}</strong><span>рефералов</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19v-1.5A4.5 4.5 0 0 1 8 13h2a4.5 4.5 0 0 1 4.5 4.5V19h-11ZM16 5.5a3 3 0 0 1 0 5.8M17 13.2a4.5 4.5 0 0 1 3.5 4.3V19h-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="referral-stat-arrow" aria-hidden="true">›</span></button></div><p class="profile-date">Регистрация: ${formatDate(data.created_at)}</p>`;
     const referrals = data.referrals || {};
-    const referralLink = referrals.link || "";
-    $("referral-card").innerHTML = `<div class="profile-card-heading"><strong>Реферальная программа</strong><span>Получайте 10% с каждых покупок друзей</span></div>
-      <div class="referral-link"><code>${escapeHtml(referralLink || "Ссылка недоступна")}</code><button class="copy-button" type="button" data-copy="${escapeHtml(referralLink)}" ${referralLink ? "" : "disabled"}>Копировать</button></div>
-      <div class="stats referral-stats"><div><strong>${Number(referrals.count || 0)}</strong><span>Рефералов</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19v-1.5A4.5 4.5 0 0 1 8 13h2a4.5 4.5 0 0 1 4.5 4.5V19h-11ZM16 5.5a3 3 0 0 1 0 5.8M17 13.2a4.5 4.5 0 0 1 3.5 4.3V19h-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><strong>${Number(referrals.earnings || 0).toFixed(2)}</strong><span>Заработано USDT</span><svg class="stats-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 8.5h8M12 8.5v8m-3.5-4h5a2 2 0 0 1 0 4h-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>`;
+    currentReferrals = referrals;
+    $("referral-card").innerHTML = "";
+    $("referral-card").hidden = true;
     renderCatalog();
   } catch (error) {
     currentBalance = null;
@@ -2201,7 +2327,8 @@ async function loadProfile() {
       ? authMessages[error.authError] || "Сервер не смог подтвердить авторизацию Telegram."
       : error.message;
     $("profile-card").innerHTML = `<div class="empty-state"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M32 20v18M32 47h.01"/></svg></span><strong>Не удалось загрузить профиль</strong><span>${escapeHtml(message)}</span></div>`;
-    $("referral-card").innerHTML = `<div class="empty-state"><span class="empty-state-visual" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M32 20v18M32 47h.01"/></svg></span><strong>Данные недоступны</strong><span>${escapeHtml(message)}</span></div>`;
+    $("referral-card").innerHTML = "";
+    $("referral-card").hidden = true;
   }
 }
 
@@ -2737,7 +2864,7 @@ async function copyText(value) {
 }
 async function startDeposit() {
   if (depositProvider === "stars") {
-    $("deposit-status").textContent = "Оплата Telegram Stars временно отключена.";
+    $("deposit-status").textContent = "Оплаты через Telegram Stars отключены для всех.";
     return;
   }
   if (!await waitForTelegramInitData()) {
