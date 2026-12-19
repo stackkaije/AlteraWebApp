@@ -162,9 +162,11 @@ function initBottomSheetDragToClose() {
     let dragY = 0;
     let startedAt = 0;
     let dragging = false;
+    let dragFrame = 0;
 
     const resetSheet = () => {
       sheet.classList.remove("is-sheet-dragging");
+      modal.classList.remove("is-sheet-dragging");
       sheet.classList.add("is-sheet-resetting");
       sheet.style.transform = "";
       setTimeout(() => sheet.classList.remove("is-sheet-resetting"), 220);
@@ -181,6 +183,7 @@ function initBottomSheetDragToClose() {
       startedAt = performance.now();
       sheet.classList.remove("is-sheet-resetting");
       sheet.classList.add("is-sheet-dragging");
+      modal.classList.add("is-sheet-dragging");
       sheet.setPointerCapture?.(event.pointerId);
       event.preventDefault();
     });
@@ -188,10 +191,12 @@ function initBottomSheetDragToClose() {
     sheet.addEventListener("pointermove", (event) => {
       if (!dragging) return;
       dragY = Math.max(0, event.clientY - startY);
-      sheet.style.transform = `translateY(${dragY}px)`;
-
-      const backdrop = modal.querySelector(".balance-sheet-backdrop");
-      if (backdrop) backdrop.style.opacity = String(Math.max(.25, 1 - dragY / 360));
+      if (dragFrame) cancelAnimationFrame(dragFrame);
+      dragFrame = requestAnimationFrame(() => {
+        sheet.style.transform = `translate3d(0, ${dragY}px, 0)`;
+        const backdrop = modal.querySelector(".balance-sheet-backdrop");
+        if (backdrop) backdrop.style.opacity = String(Math.max(.25, 1 - dragY / 360));
+      });
     });
 
     const finishDrag = (event) => {
@@ -203,8 +208,9 @@ function initBottomSheetDragToClose() {
       const velocity = dragY / elapsed;
       if (dragY >= 110 || velocity >= .65) {
         sheet.classList.remove("is-sheet-dragging");
+        modal.classList.remove("is-sheet-dragging");
         sheet.style.transition = "transform .22s ease-in";
-        sheet.style.transform = "translateY(110%)";
+        sheet.style.transform = "translate3d(0, 110%, 0)";
         setTimeout(() => {
           sheet.style.transition = "";
           sheet.style.transform = "";
@@ -236,9 +242,6 @@ $("support-sheet-close").addEventListener("click", closeSupportSheet);
 $("support-sheet-modal").querySelector(".support-sheet-backdrop").addEventListener("click", closeSupportSheet);
 $("withdraw-form").addEventListener("submit", submitWithdrawal);
 $("lootbox-balance-refresh").addEventListener("click", () => loadLootboxes(true));
-$("lootbox-scroll-prev").addEventListener("click", () => scrollLootboxes(-1));
-$("lootbox-scroll-next").addEventListener("click", () => scrollLootboxes(1));
-$("lootbox-track").addEventListener("scroll", updateLootboxScrollPosition, { passive: true });
 $("lootbox-result-modal").addEventListener("click", (event) => {
   if (event.target.closest("[data-lootbox-close]")) closeLootboxResult();
 });
@@ -739,10 +742,13 @@ document.body.addEventListener("submit", async (event) => {
 });
 document.addEventListener("pointermove", (event) => {
   if (event.pointerType === "touch") return;
-  const x = (event.clientX / window.innerWidth - .5) * 16;
-  const y = (event.clientY / window.innerHeight - .5) * 16;
-  document.body.style.setProperty("--pointer-x", x.toFixed(2));
-  document.body.style.setProperty("--pointer-y", y.toFixed(2));
+  if (window._ambientFrame) cancelAnimationFrame(window._ambientFrame);
+  window._ambientFrame = requestAnimationFrame(() => {
+    const x = (event.clientX / window.innerWidth - .5) * 16;
+    const y = (event.clientY / window.innerHeight - .5) * 16;
+    document.body.style.setProperty("--pointer-x", x.toFixed(2));
+    document.body.style.setProperty("--pointer-y", y.toFixed(2));
+  });
 }, { passive: true });
 document.body.addEventListener("click", async (event) => {
   const historyTabButton = event.target.closest("[data-history-tab]");
@@ -878,7 +884,7 @@ function renderLootboxes(boxes) {
     return;
   }
   $("lootboxes-status").textContent = "";
-  track.innerHTML = boxes.map((box, index) => {
+  const cardTemplate = (box, index) => {
     const prizes = (Array.isArray(box.prizes) ? box.prizes : [])
       .map(Number)
       .filter((value) => Number.isFinite(value) && value > 0);
@@ -886,27 +892,42 @@ function renderLootboxes(boxes) {
       `<span class="lootbox-prize-chip">${lootboxMoney(prize)}<img src="./assets/tether-usdt-icon.png" alt="USDT"></span>`
     ).join("");
     const logoCount = [1, 2, 3, 5][index] || 1;
-    const tokenLogos = Array.from({ length: logoCount }, () =>
-      `<img class="lootbox-token-logo" src="./assets/tether-usdt-icon.png" alt="">`
-    ).join("");
+    const tokenLogos = box.icon === "snowflake"
+      ? `<span class="lootbox-snowflake-icon" aria-hidden="true">❄</span>`
+      : Array.from({ length: logoCount }, () =>
+          `<img class="lootbox-token-logo" src="./assets/tether-usdt-icon.png" alt="">`
+        ).join("");
     const minPrize = prizes.length ? Math.min(...prizes) : 0;
     const maxPrize = prizes.length ? Math.max(...prizes) : 0;
     const tiers = ["Начинающий лудик", "Познающий лудик", "Опытный лудик", "Сумасшедший лудик"];
-    const tier = tiers[index] || `Уровень ${index + 1}`;
-    return `<article class="lootbox-card" role="listitem" data-lootbox-card="${index}">
+    const tier = box.limited
+      ? "ЛИМИТИРОВАННЫЙ"
+      : tiers[index] || `Уровень ${index + 1}`;
+    const remaining = box.limited
+      ? `<span class="lootbox-limited-remaining">Использований: ${Number(box.used || 0)} / ${Number(box.limit || 0)} · осталось ${Number(box.remaining ?? box.limit ?? 0)}</span>`
+      : "";
+    return `<article class="lootbox-card ${box.limited ? "is-limited" : ""}" role="listitem" data-lootbox-card="${index}">
       <div class="lootbox-card-top"><span class="lootbox-tier">${tier}</span></div>
-      <div class="lootbox-card-art" aria-hidden="true">
-        <span class="lootbox-art-glow"></span>
-        <div class="lootbox-case" data-logo-count="${logoCount}">
-          <span class="lootbox-case-lid"></span>
-          <span class="lootbox-case-body"><span class="lootbox-case-ribbon"></span></span>
-          <div class="lootbox-token-cloud">${tokenLogos}</div>
-        </div>
-        <span class="lootbox-art-spark lootbox-art-spark-one"></span><span class="lootbox-art-spark lootbox-art-spark-two"></span>
-      </div>
+      ${box.limited
+        ? `<div class="lootbox-card-art lootbox-card-art-snowflake" aria-hidden="true">
+            <span class="lootbox-art-glow"></span>
+            <div class="lootbox-winter-icons">
+              <div class="lootbox-snowflake-icon">❄</div>
+            </div>
+          </div>`
+        : `<div class="lootbox-card-art" aria-hidden="true">
+            <span class="lootbox-art-glow"></span>
+            <div class="lootbox-case" data-logo-count="${logoCount}">
+              <span class="lootbox-case-lid"></span>
+              <span class="lootbox-case-body"><span class="lootbox-case-ribbon"></span></span>
+              <div class="lootbox-token-cloud">${tokenLogos}</div>
+            </div>
+            <span class="lootbox-art-spark lootbox-art-spark-one"></span><span class="lootbox-art-spark lootbox-art-spark-two"></span>
+          </div>`}
       <div class="lootbox-card-copy">
         <span class="lootbox-card-range"><span>Диапазон приза</span>${lootboxMoney(minPrize)} — ${lootboxMoney(maxPrize)} <img src="./assets/tether-usdt-icon.png" alt="USDT"></span>
         <h3>${escapeHtml(String(box.name || "Секретный бокс"))}</h3>
+        ${remaining}
         <div class="lootbox-prizes-label">Возможные призы</div>
         <div class="lootbox-prize-list">${prizeChips}</div>
       </div>
@@ -915,7 +936,16 @@ function renderLootboxes(boxes) {
         <strong>${lootboxMoney(box.price)} <img src="./assets/tether-usdt-icon.png" alt="USDT"></strong>
       </button>
     </article>`;
-  }).join("");
+  };
+  const limited = boxes.filter((box) => box.limited);
+  const regular = boxes.filter((box) => !box.limited);
+  const limitedRow = limited.length
+    ? `<div class="lootbox-limited-row">${limited.map((box) => cardTemplate(box, boxes.indexOf(box))).join("")}</div>`
+    : "";
+  const regularRow = regular.length
+    ? `<div class="lootbox-track-regular">${regular.map((box) => cardTemplate(box, boxes.indexOf(box))).join("")}</div>`
+    : "";
+  track.innerHTML = limitedRow + regularRow;
   updateLootboxScrollPosition();
 }
 
@@ -925,6 +955,20 @@ async function loadLootboxes(refresh = false) {
     if (!lootboxCatalogLoaded || refresh) {
       const data = await api("/api/lootboxes");
       lootboxCatalog = Array.isArray(data.boxes) ? data.boxes : [];
+      if (lootboxDemoMode && !lootboxCatalog.some((box) => box.id === "new-year-2027")) {
+        lootboxCatalog.unshift({
+          id: "new-year-2027",
+          name: "Новый год 2027",
+          price: 25,
+          prizes: [1, 25, 150],
+          prize_odds: [9996, 3, 1],
+          limited: true,
+          limit: 150,
+          used: 0,
+          remaining: 150,
+          icon: "snowflake",
+        });
+      }
       lootboxCatalogLoaded = true;
       renderLootboxes(lootboxCatalog);
       if (data.balance !== undefined) setLootboxBalance(data.balance);
@@ -938,31 +982,18 @@ async function loadLootboxes(refresh = false) {
 }
 
 function updateLootboxScrollPosition() {
-  const track = $("lootbox-track");
-  const cards = [...track.querySelectorAll("[data-lootbox-card]")];
-  if (!cards.length) return;
-  const trackLeft = track.getBoundingClientRect().left;
-  let activeIndex = 0;
-  let nearestDistance = Infinity;
-  cards.forEach((card, index) => {
-    const distance = Math.abs(card.getBoundingClientRect().left - trackLeft);
-    if (distance < nearestDistance) {
-      nearestDistance = distance;
-      activeIndex = index;
-    }
-  });
-  $("lootbox-scroll-position").textContent =
-    `${String(activeIndex + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
-  $("lootbox-scroll-prev").disabled = activeIndex === 0;
-  $("lootbox-scroll-next").disabled = activeIndex === cards.length - 1;
+  // Regular lootbox cards use native horizontal scroll-snap; no extra button state is needed.
 }
 
 function scrollLootboxes(direction) {
   const track = $("lootbox-track");
-  const card = track.querySelector("[data-lootbox-card]");
+  const regular = track.querySelector(".lootbox-track-regular");
+  const card = regular?.querySelector("[data-lootbox-card]")
+    || track.querySelector("[data-lootbox-card]");
   if (!card) return;
-  const gap = Number.parseFloat(getComputedStyle(track).columnGap) || 0;
-  track.scrollBy({ left: direction * (card.getBoundingClientRect().width + gap), behavior: "smooth" });
+  const scrollContainer = regular || track;
+  const gap = Number.parseFloat(getComputedStyle(scrollContainer).columnGap || getComputedStyle(scrollContainer).gap) || 0;
+  scrollContainer.scrollBy({ left: direction * (card.getBoundingClientRect().width + gap), behavior: "smooth" });
 }
 
 async function openLootbox(button) {
@@ -1036,14 +1067,23 @@ function showLootboxResult(opening, balance, trigger) {
   const modal = $("lootbox-result-modal");
   const art = $("lootbox-result-art");
   const doneButton = modal.querySelector(".lootbox-result-done");
+  const rarityNode = $("lootbox-result-rarity");
   $("lootbox-result-title").textContent = lootboxDemoMode ? "Демо-открытие..." : "Сюрприз раскрывается...";
   $("lootbox-result-description").textContent = lootboxDemoMode
     ? `${opening.box_name} · ${lootboxMoney(opening.cost)} USDT · без списания`
     : `${opening.box_name} · ${lootboxMoney(opening.cost)} USDT`;
-  $("lootbox-result-prize").textContent = "✦";
+  $("lootbox-result-prize").textContent = "";
   art.classList.remove("is-revealed");
   art.classList.add("is-revealing");
-  art.dataset.rarity = Number(opening.prize) >= 100 ? "legendary" : Number(opening.prize) >= 25 ? "epic" : "common";
+  const prize = Number(opening.prize);
+  const rarity = prize >= 100 ? "legendary" : prize >= 25 ? "epic" : "common";
+  const rarityInfo = {
+    common: ["Обычный приз", "#91a1b1"],
+    epic: ["Редкий приз", "#b795ff"],
+    legendary: ["Легендарный приз", "#ffd47c"],
+  }[rarity];
+  art.dataset.rarity = rarity;
+  rarityNode.hidden = true;
   doneButton.disabled = true;
   lootboxResultTrigger = trigger;
   modal.hidden = false;
@@ -1061,6 +1101,17 @@ function showLootboxResult(opening, balance, trigger) {
       : `${opening.box_name} · цена ${lootboxMoney(opening.cost)} USDT · приз ${lootboxMoney(opening.prize)} USDT · баланс ${Number(balance).toFixed(2)} USDT`;
     art.classList.remove("is-revealing");
     art.classList.add("is-revealed");
+    const rarityNode = $("lootbox-result-rarity");
+    const prizeValue = Number(opening.prize);
+    const rarity = prizeValue >= 100 ? "legendary" : prizeValue >= 25 ? "epic" : "common";
+    const rarityInfo = {
+      common: ["Обычный приз", "#91a1b1"],
+      epic: ["Редкий приз", "#b795ff"],
+      legendary: ["Легендарный приз", "#ffd47c"],
+    }[rarity];
+    rarityNode.hidden = false;
+    rarityNode.textContent = rarityInfo[0];
+    rarityNode.style.setProperty("--rarity-color", rarityInfo[1]);
     launchLootboxConfetti(art);
     doneButton.disabled = false;
     doneButton.focus();
@@ -1069,12 +1120,18 @@ function showLootboxResult(opening, balance, trigger) {
 
 function launchLootboxConfetti(art) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const colors = ["#63c8f7", "#ffffff", "#f1c76f", "#b795ff", "#ff8aa2"];
+  const rarity = art.dataset.rarity || "common";
+  const colors = rarity === "legendary"
+    ? ["#ffd47c", "#fff5b8", "#ffad54", "#63c8f7", "#ffffff"]
+    : rarity === "epic"
+      ? ["#b795ff", "#d8c5ff", "#63c8f7", "#ffffff", "#f1c76f"]
+      : ["#63c8f7", "#ffffff", "#91a1b1", "#f1c76f"];
+  const count = rarity === "legendary" ? 86 : rarity === "epic" ? 58 : 34;
   const layer = document.createElement("div");
   layer.className = "lootbox-confetti";
   layer.setAttribute("aria-hidden", "true");
   const rect = art.getBoundingClientRect();
-  for (let index = 0; index < 42; index += 1) {
+  for (let index = 0; index < count; index += 1) {
     const piece = document.createElement("span");
     const angle = (Math.PI * 2 * index) / 42 + Math.random() * .28;
     const distance = 62 + Math.random() * 105;
@@ -1450,7 +1507,7 @@ function categoryStoryTemplate(group) {
   return `<button class="category-story" type="button" data-story-category="${escapeHtml(group)}"><span>${icon}</span><small>${escapeHtml(title)}</small></button>`;
 }
 function handleCardTilt(event) {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || event.pointerType === "touch") return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce), (hover: none)").matches || event.pointerType === "touch") return;
   const card = event.target.closest("[data-tilt-card]");
   const activeCard = document.querySelector(".card.is-tilting");
   if (activeCard && activeCard !== card) resetCardTilt({ target: activeCard });
