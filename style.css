@@ -131,6 +131,9 @@ button { cursor: pointer; position: relative; overflow: hidden; }
 .profile-heading h2 {
   margin: 0;
 }
+.profile-heading {
+  position: relative;
+}
 .topbar { align-items: center; margin-bottom: 24px; }
 .eyebrow { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .18em; margin: 0 0 5px; }
 h1, h2, h3, p { margin-top: 0; }
